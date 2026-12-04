@@ -1,0 +1,15 @@
+{
+  "name": "Meister-Lernapp",
+  "short_name": "Meister",
+  "description": "Lernbegleiter, Tests und Karteikarten für den Augenoptikermeister",
+  "lang": "de",
+  "start_url": "./#lernen",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EDF1F0",
+  "theme_color": "#0B6A86",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
