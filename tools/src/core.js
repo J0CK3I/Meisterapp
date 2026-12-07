@@ -569,6 +569,7 @@ function check(idk){
   }
   if(ok) run.score++; else run.wrong.push(q.id);
   if(unknown) run.unknown.push(q.id);
+  if(typeof wdhCount === "function") wdhCount(1);
   saveProg(run.i + 1);
   const note = (q.type === "label" && run.guessNote) ? `<p style="margin-bottom:6px">${esc(run.guessNote)}</p>` : "";
   $("#fbx").innerHTML = `<div class="fb ${ok?"ok":"no"}" role="status"><strong>${ok?"Richtig.":(unknown?"Kein Problem. Richtig ist: ":"Nicht ganz. Richtig ist: ")+esc(right)}</strong>${note}<p>${esc(q.e)}</p></div>`;
@@ -591,6 +592,7 @@ function result(){
   const {n, score, qs, wrong, mode} = run;
   if(mode !== "err") store[n.id] = addAttempt(store[n.id], { date: Date.now(), score, total: qs.length, wrong }, {});
   errs[n.id] = { at: Date.now(), ids: wrong.slice() };
+  if(mode === "err"){ const solved = qs.map(q=>q.id).filter(id=>!wrong.includes(id)); Object.keys(errs).forEach(k=>{ if(k !== n.id && errs[k] && errs[k].ids) errs[k].ids = errs[k].ids.filter(id=>!solved.includes(id)); }); }
   clearProg(n.id);
   save();
   const p = Math.round(score/qs.length*100), lv = level(p);
@@ -602,6 +604,7 @@ function result(){
     <p>${score} von ${qs.length} richtig${mode === "err" ? (wrong.length ? `, ${wrong.length} noch offen` : ", alle Fehler aufgearbeitet") : ""}</p>
     <div class="rec"><strong>${mode === "err" ? (wrong.length ? "Diese Fragen sitzen noch nicht:" : "Stark, alle Fehler sitzen jetzt.") : recText(p)}</strong>
       ${wrong.length ? `<ul class="miss">${wrong.map(id=>{ const q=qById(id); return q ? `<li>${esc(q.ex || q.q)}</li>` : ""; }).join("")}</ul>` : ""}</div>
+    ${typeof wdhTipHtml === "function" ? wdhTipHtml() : ""}
     ${wrong.length ? `<h2>Ergebnis kopieren</h2><p class="small">Kopieren, z. B. in einen KI-Chat, um dir die Fehler erklären zu lassen.</p>
     <textarea id="texp" readonly>${esc(exp)}</textarea>
     <button class="primary" id="tcopy">Ergebnis kopieren</button><div class="toast" id="ttoast" role="status"></div>
@@ -610,6 +613,7 @@ function result(){
     <button class="${wrong.length ? "secondary" : "primary"}" id="again">Alle Fragen von vorn</button>
     <button class="secondary" id="home">Zur Übersicht</button>`;
   $("#back").onclick = home; $("#home").onclick = home; $("#again").onclick = ()=>beginRun(n, "all");
+  if(typeof bindWdhTip === "function") bindWdhTip();
   if(wrong.length){
     $("#errs").onclick = ()=>beginRun(n, "err", wrong.slice());
     $("#tcopy").onclick = ()=>{ const ta = $("#texp"), t = $("#ttoast"); const ok = ()=>{ t.textContent = "Kopiert. Jetzt einfügen, wo du ihn brauchst."; };

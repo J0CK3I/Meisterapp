@@ -569,6 +569,7 @@ function check(idk){
   }
   if(ok) run.score++; else run.wrong.push(q.id);
   if(unknown) run.unknown.push(q.id);
+  if(typeof wdhCount === "function") wdhCount(1);
   saveProg(run.i + 1);
   const note = (q.type === "label" && run.guessNote) ? `<p style="margin-bottom:6px">${esc(run.guessNote)}</p>` : "";
   $("#fbx").innerHTML = `<div class="fb ${ok?"ok":"no"}" role="status"><strong>${ok?"Richtig.":(unknown?"Kein Problem. Richtig ist: ":"Nicht ganz. Richtig ist: ")+esc(right)}</strong>${note}<p>${esc(q.e)}</p></div>`;
@@ -591,6 +592,7 @@ function result(){
   const {n, score, qs, wrong, mode} = run;
   if(mode !== "err") store[n.id] = addAttempt(store[n.id], { date: Date.now(), score, total: qs.length, wrong }, {});
   errs[n.id] = { at: Date.now(), ids: wrong.slice() };
+  if(mode === "err"){ const solved = qs.map(q=>q.id).filter(id=>!wrong.includes(id)); Object.keys(errs).forEach(k=>{ if(k !== n.id && errs[k] && errs[k].ids) errs[k].ids = errs[k].ids.filter(id=>!solved.includes(id)); }); }
   clearProg(n.id);
   save();
   const p = Math.round(score/qs.length*100), lv = level(p);
@@ -602,6 +604,7 @@ function result(){
     <p>${score} von ${qs.length} richtig${mode === "err" ? (wrong.length ? `, ${wrong.length} noch offen` : ", alle Fehler aufgearbeitet") : ""}</p>
     <div class="rec"><strong>${mode === "err" ? (wrong.length ? "Diese Fragen sitzen noch nicht:" : "Stark, alle Fehler sitzen jetzt.") : recText(p)}</strong>
       ${wrong.length ? `<ul class="miss">${wrong.map(id=>{ const q=qById(id); return q ? `<li>${esc(q.ex || q.q)}</li>` : ""; }).join("")}</ul>` : ""}</div>
+    ${typeof wdhTipHtml === "function" ? wdhTipHtml() : ""}
     ${wrong.length ? `<h2>Ergebnis kopieren</h2><p class="small">Kopieren, z. B. in einen KI-Chat, um dir die Fehler erklären zu lassen.</p>
     <textarea id="texp" readonly>${esc(exp)}</textarea>
     <button class="primary" id="tcopy">Ergebnis kopieren</button><div class="toast" id="ttoast" role="status"></div>
@@ -610,6 +613,7 @@ function result(){
     <button class="${wrong.length ? "secondary" : "primary"}" id="again">Alle Fragen von vorn</button>
     <button class="secondary" id="home">Zur Übersicht</button>`;
   $("#back").onclick = home; $("#home").onclick = home; $("#again").onclick = ()=>beginRun(n, "all");
+  if(typeof bindWdhTip === "function") bindWdhTip();
   if(wrong.length){
     $("#errs").onclick = ()=>beginRun(n, "err", wrong.slice());
     $("#tcopy").onclick = ()=>{ const ta = $("#texp"), t = $("#ttoast"); const ok = ()=>{ t.textContent = "Kopiert. Jetzt einfügen, wo du ihn brauchst."; };
@@ -798,6 +802,7 @@ function lernenHome(){
     <h1>Lernen</h1>
     <p class="lead">Lernbegleiter und Lernzettel zu jedem Test, nach Fach oder nach Zeitplan sortiert. Neue Inhalte kommen mit Updates automatisch dazu.</p>
     ${todayStrip()}
+    ${wdhStrip()}
     <input id="lsearch" class="txt search" type="search" placeholder="Suchen, z. B. Pinguecula" aria-label="In allen Inhalten suchen" autocomplete="off" value="${esc(lq)}">
     <div id="lres"></div>
     <div class="seg" role="group" aria-label="Sortierung"><button data-lv="fach" aria-pressed="${lView === "fach"}">Nach Fach</button><button data-lv="zeit" aria-pressed="${lView === "zeit"}">Nach Zeitplan</button></div>
@@ -820,6 +825,7 @@ function lernenHome(){
   </section></div>`;
   bindSide();
   const tg = $("#tgo"); if(tg) tg.onclick = ()=>kartenStart();
+  bindWdhTip(); const wo = $("#wdhopen"); if(wo) wo.onclick = wdhView;
   app.querySelectorAll("[data-lv]").forEach(b=>b.onclick = ()=>{ lView = b.dataset.lv; try{ localStorage.setItem("ml-lview", lView); }catch(e){} lernenHome(); });
   app.querySelectorAll("[data-phase]").forEach(b=>b.onclick = ()=>phaseView(b.dataset.phase));
   const tl = $("#tlast"); if(tl) tl.onclick = ()=>chapterView("t-" + lastTest().id);
@@ -1051,7 +1057,7 @@ function kartenHome(){
 let ses = null;
 function kartenStart(opt){
   const today = dayNo(Date.now());
-  const due = shuffle(allCards().filter(c=>inScope(c, opt) && cs.c[c.k] && cs.c[c.k][0] <= today));
+  const due = shuffle(allCards().filter(c=>inScope(c, opt) && cs.c[c.k] && (cs.c[c.k][0] <= today || (opt && opt.weak && isWeakCard(cs.c[c.k])))));
   const room = opt && opt.test ? 40 : opt && (opt.fach || opt.phase) ? Math.max(10, cs.cfg.newPerDay - newToday()) : Math.max(0, cs.cfg.newPerDay - newToday());
   const fresh = freshPool(opt || {}).slice(0, room);
   const queue = []; let i = 0, j = 0;
@@ -1111,6 +1117,7 @@ function rateCard(g){
   const x = nextState(c.k, g);
   cs.c[c.k] = x.st;
   ses.g[g]++;
+  wdhCount(1);
   if(x.again) ses.queue.splice(Math.min(ses.queue.length, 3 + Math.floor(Math.random() * 3)), 0, c);
   else ses.done++;
   saveCards();
@@ -1124,8 +1131,10 @@ function kartenDone(){
     <h1>Runde geschafft</h1>
     <p class="lead">${n} ${n === 1 ? "Karte" : "Karten"} gelernt. ${g[1] ? `${g[1]}× „Nochmal“ – genau diese Karten bringen dich weiter.` : "Ohne ein einziges „Nochmal“. Stark."}</p>
     <div class="stats"><div class="stat"><b>${g[1]}</b><span class="small">Nochmal</span></div><div class="stat"><b>${g[2]}</b><span class="small">Schwer</span></div><div class="stat"><b>${g[3] + g[4]}</b><span class="small">Gut/Leicht</span></div></div>
+    ${wdhTipHtml()}
     <button class="primary" id="home">Zur Übersicht</button>
     <button class="secondary" id="learn">Zum Lernen-Bereich</button>`;
+  bindWdhTip();
   $("#back").onclick = kartenHome; $("#home").onclick = kartenHome; $("#learn").onclick = lernenHome;
   window.scrollTo(0,0);
 }
@@ -1193,6 +1202,105 @@ function updateInstall(){
 const startTest = start;
 start = function(id){ setTab("tests"); startTest(id); };
 
+/* ------------------ Wiederholungs-Tipp: nach X Antworten sagen, was man selbst nochmal lesen sollte ------------------ */
+const WDH_KEY = "ml-wdh", WDH_STEPS = [25, 50, 100, 0];
+let wdh = (()=>{ const d = { n: 0, every: 50, pending: false }; try{ return Object.assign(d, JSON.parse(localStorage.getItem(WDH_KEY) || "{}")); }catch(e){ return d; } })();
+function saveWdh(){ try{ localStorage.setItem(WDH_KEY, JSON.stringify(wdh)); }catch(e){} }
+function wdhCount(k){
+  if(!wdh.every) return;
+  wdh.n += k || 1;
+  if(wdh.n >= wdh.every){ wdh.n = 0; wdh.pending = true; }
+  saveWdh();
+}
+const isWeakCard = st => !!st && (st[4] > 0 || st[2] < 250);
+let ORIGIN = null;
+function originOf(qid){
+  if(!ORIGIN){ ORIGIN = {}; TESTS.filter(isTestSet).forEach(n=>n.qs.forEach(q=>{ ORIGIN[q.id] = n.id; })); }
+  return ORIGIN[qid];
+}
+function wdhList(){
+  const R = {};
+  const get = id => { const n = id && getSet(id); if(!n || !isTestSet(n)) return null; return R[id] = R[id] || { n, p: null, errs: new Set(), seen: 0, weak: 0, lapses: 0 }; };
+  TESTS.forEach(n=>{ if(!isTestSet(n) || !store[n.id]) return; const p = pct(store[n.id]); if(p < 80) get(n.id).p = p; });
+  Object.keys(errs).forEach(id=>openErrs(id).forEach(qid=>{ const r = get(originOf(qid) || id); if(r) r.errs.add(qid); }));
+  const C = {};
+  allCards().forEach(c=>{ const st = cs.c[c.k]; if(!st) return; const x = C[c.n.id] = C[c.n.id] || { seen: 0, weak: 0, lapses: 0 }; x.seen++; if(isWeakCard(st)){ x.weak++; x.lapses += st[4]; } });
+  Object.keys(C).forEach(id=>{ const x = C[id];
+    if(x.weak && (x.weak >= 3 || x.weak / x.seen >= 0.25)){ const r = get(id); if(r) Object.assign(r, x); }
+    else if(R[id]) Object.assign(R[id], x); });
+  return Object.values(R).map(r=>{
+    const testW = r.p === null ? 0 : 80 - r.p;
+    const errW = Math.round(50 * r.errs.size / r.n.qs.length);
+    const cardW = r.seen ? Math.round(60 * r.weak / r.seen) + Math.min(20, r.lapses * 2) : 0;
+    r.score = testW + errW + cardW;
+    r.why = [];
+    if(r.p !== null) r.why.push({ t: `Test ${r.p} %`, c: level(r.p) });
+    if(r.errs.size) r.why.push({ t: `${r.errs.size} ${r.errs.size === 1 ? "Fehler" : "Fehler"} offen`, c: "mid" });
+    if(r.weak) r.why.push({ t: `${r.weak} von ${r.seen} Karten wackeln`, c: "mid" });
+    r.lb = LERNBEGLEITER.find(b=>b.test === r.n.id) || null;
+    return r;
+  }).filter(r=>r.score >= 10).sort((a,b)=>b.score - a.score);
+}
+function wdhItem(r, i){
+  const ph = PH[areaOf(r.n)];
+  return `<div class="wdh-item">
+    <span class="name">${i + 1}. ${esc(r.n.name)}</span>
+    <span class="meta">${esc(fachOf(r.n))}${ph ? " · " + esc(ph.chip) : ""}</span>
+    <span class="why">${r.why.map(w=>`<span class="badge b-${w.c}">${esc(w.t)}</span>`).join("")}</span>
+    <div class="wa">
+      ${r.lb ? `<button class="secondary" data-wlb="${esc(r.lb.id)}">Lernbegleiter lesen</button>` : ""}
+      <button class="secondary" data-wlz="${esc(r.n.id)}">Lernzettel lesen</button>
+      ${r.errs.size ? `<button class="secondary" data-werr="${esc(r.n.id)}">Fehler üben (${r.errs.size})</button>` : ""}
+      ${r.seen || r.p !== null ? `<button class="secondary" data-wcard="${esc(r.n.id)}">Karten üben</button>` : ""}
+    </div></div>`;
+}
+function bindWdhItems(L){
+  app.querySelectorAll("[data-wlb]").forEach(b=>b.onclick = ()=>chapterView("lb-" + b.dataset.wlb));
+  app.querySelectorAll("[data-wlz]").forEach(b=>b.onclick = ()=>chapterView("t-" + b.dataset.wlz));
+  app.querySelectorAll("[data-werr]").forEach(b=>b.onclick = ()=>{ const r = L.find(x=>x.n.id === b.dataset.werr); if(!r) return; setTab("tests"); beginRun(r.n, "err", [...r.errs]); });
+  app.querySelectorAll("[data-wcard]").forEach(b=>b.onclick = ()=>kartenStart({ test: b.dataset.wcard, weak: true }));
+}
+function wdhView(){
+  currentView = "wdh"; setTab("lernen"); lFach = null; lPhase = null;
+  wdh.pending = false; saveWdh();
+  const L = wdhList().slice(0, 8);
+  app.innerHTML = `<div class="top"><button class="link" id="back">‹ Lernen</button></div>
+    <h1>Das solltest du wiederholen</h1>
+    <p class="lead">${L.length ? "Hier hakt es laut deinen Tests und Karteikarten gerade am meisten. Lies das Thema nochmal durch und übe danach gezielt." : "Gerade gibt es nichts, was du wiederholen musst. Mach weiter Tests und Karteikarten, dann melde ich mich wieder."}</p>
+    ${L.map(wdhItem).join("")}
+    <section class="subject"><h2>So entsteht die Liste</h2>
+      <ul class="small"><li>Tests, deren letzter Durchgang unter 80 % lag</li><li>Fragen, die im letzten Durchgang falsch waren und noch offen sind</li><li>Karteikarten, die du mit „Nochmal“ oder öfter mit „Schwer“ bewertet hast</li></ul>
+      <p class="small">Ganz oben steht, wo am meisten zusammenkommt.</p></section>
+    <h2>Tipp anzeigen nach</h2>
+    <div class="chipsel">${WDH_STEPS.map(s=>`<button data-we="${s}" aria-pressed="${wdh.every === s}">${s ? s + " Antworten" : "aus"}</button>`).join("")}</div>
+    <p class="small">${wdh.every ? `Nach je ${wdh.every} beantworteten Fragen und Karten zeigt dir die App diese Liste. Noch ${Math.max(0, wdh.every - wdh.n)} bis zum nächsten Tipp.` : "Der Tipp ist aus. Die Liste findest du trotzdem jederzeit unter Lernen."}</p>`;
+  $("#back").onclick = lernenHome;
+  bindWdhItems(L);
+  app.querySelectorAll("[data-we]").forEach(b=>b.onclick = ()=>{ wdh.every = Number(b.dataset.we); wdh.n = Math.min(wdh.n, Math.max(0, wdh.every - 1)); saveWdh(); wdhView(); });
+  window.scrollTo(0,0);
+}
+/* Kasten nach einem Test, nach einer Kartenrunde und auf der Lernen-Seite, sobald ein Tipp fällig ist */
+function wdhTipHtml(){
+  if(!wdh.pending) return "";
+  const L = wdhList();
+  if(!L.length){ wdh.pending = false; saveWdh(); return ""; }
+  return `<div class="rec wdhtip" role="status"><strong>Zeit für eine Wiederholung</strong>
+    <p>Du hast ${wdh.every} Fragen und Karten beantwortet. Am meisten hakt es gerade hier:</p>
+    <ul class="miss">${L.slice(0, 3).map(r=>`<li>${esc(r.n.name)} <span class="small">(${esc(r.why.map(w=>w.t).join(", "))})</span></li>`).join("")}</ul>
+    <button class="primary" id="wdhgo">Wiederholung ansehen</button>
+    <button class="link" id="wdhlater">Später</button></div>`;
+}
+function bindWdhTip(){
+  const g = $("#wdhgo"), l = $("#wdhlater");
+  if(g) g.onclick = wdhView;
+  if(l) l.onclick = ()=>{ wdh.pending = false; saveWdh(); const t = l.closest(".wdhtip"); if(t) t.remove(); };
+}
+function wdhStrip(){
+  if(wdh.pending) return wdhTipHtml();
+  const L = wdhList();
+  return L.length ? `<button class="wdh-link" id="wdhopen"><span><b>Das solltest du wiederholen</b><span class="small">${L.length} ${L.length === 1 ? "Thema hakt" : "Themen haken"} gerade, ganz oben: ${esc(L[0].n.name)}</span></span><span aria-hidden="true">›</span></button>` : "";
+}
+
 /* ------------------ Anleitung (Tutorial beim ersten Start, danach über „?“) ------------------ */
 const TOUR_KEY = "ml-tour", TOUR_V = 1;
 let tourI = 0, tourBack = null;
@@ -1242,6 +1350,7 @@ function tourSteps(){
         <li><b>Nur die Fehler wiederholen:</b> so oft, bis alle sitzen.</li>
         <li><b>Verlauf:</b> Jeder Durchgang wird gespeichert, ▲ und ▼ zeigen den Trend.</li>
         <li><b>Ergebnis kopieren:</b> in einen KI-Chat einfügen und dir die Fehler erklären lassen.</li>
+        <li><b>Wiederholungs-Tipp:</b> Nach je 50 Antworten zeigt dir die App, welche Themen du selbst nochmal lesen solltest. Jederzeit unter Lernen → „Das solltest du wiederholen“.</li>
       </ul>` },
     { t: "Karteikarten: ehrlich bewerten", h: `
       <p>Alle Testfragen gibt es auch als Karten. Gib die Antwort im Kopf, tipp auf „Antwort zeigen“ und bewerte dich:</p>
