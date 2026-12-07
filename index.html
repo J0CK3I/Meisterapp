@@ -222,6 +222,13 @@ mark{background:#FFE07A;color:#16233B;border-radius:3px;padding:0 1px}
 .ptag{display:inline-block;font-size:.72rem;font-weight:700;line-height:1;padding:4px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);vertical-align:middle;margin-left:4px}
 .fcard.now{border:2px solid var(--accent)}
 .chipsel .n{font-weight:400}
+/* Tipps im richtigen Moment */
+.tipbox{background:var(--surface);border:2px solid var(--accent);border-radius:12px;padding:10px 12px 6px;margin:10px 0 14px}
+.tipbox .tk{display:inline-block;background:var(--accent);color:var(--accent-ink);font-size:.72rem;font-weight:700;line-height:1;border-radius:999px;padding:4px 8px;margin-right:8px;vertical-align:2px}
+.tipbox p{margin:6px 0 2px;font-size:.95rem}
+.tipbox .link{padding:6px 0}
+.rate.pulse{border-radius:14px;animation:ratepulse 1.6s ease-in-out 3}
+@keyframes ratepulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px var(--accent)}}
 /* Wiederholungs-Tipp */
 .wdh-item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
 .wdh-item .name{display:block;font-weight:700}

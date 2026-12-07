@@ -308,6 +308,7 @@ function home(){
       <button data-area="mix" aria-pressed="${area === "mix"}">Fachtests <span class="n">(${cnt("mix")})</span></button>
     </div>
     <p class="small" style="margin:0 0 12px">${area === "mix" ? "Ein Test pro Fach mit allen Fragen, getrennt nach ES1 und Grundkurs &amp; Präsenzphasen. Du kannst jederzeit pausieren und später weitermachen, auch auf einem anderen Gerät. Am Ende Ergebnis kopieren und die Fehler wiederholen" : `<b>${esc(phaseName(area))}</b> · ${esc(PH[area].when)}`} · ${done} von ${list.length} gemacht</p>
+    ${typeof hintHtml === "function" ? hintHtml("tests") : ""}
     ${area === "gk" ? EXAMS.map(examBlock).join("") : ""}
     <div class="chart">
       ${area === "mix" ? fächer.map(g=>`<p class="small" style="margin:0 0 2px">${esc(g)}</p>${ringsHtml(list.filter(n=>n.grp === g))}`).join("") : ringsHtml(list)}
@@ -340,6 +341,7 @@ function home(){
   $("#allhist").onclick = allHistory;
   app.querySelectorAll("[data-res]").forEach(b=>b.onclick=()=>preResult(getSet(b.dataset.res), store[b.dataset.res]));
   armed($("#reset"), "Wirklich alle Testergebnisse löschen? Nochmal tippen", ()=>{ store = {}; prog = {}; errs = {}; resetAt = Date.now(); save(); home(); });
+  if(typeof bindHints === "function") bindHints();
   window.scrollTo(0,0);
 }
 
@@ -496,11 +498,13 @@ function question(){
     <div class="bar"><i style="width:${i/qs.length*100}%"></i></div>
     <div class="qtitle">${esc(n.pre ? n.name + " · " + q.f : (run.mode === "err" ? "Fehlerrunde · " : "") + n.name)}</div>
     <p class="q">${esc(q.q)}</p>
+    ${q.type === "num" && typeof hintHtml === "function" ? hintHtml("num") : ""}
     ${body}
     <div id="fbx"></div>
     <button class="primary" id="check" ${q.type==="mc"?"disabled":""}>Antwort prüfen</button>`;
   if(n.pre) armed($("#back"), "Abbrechen? Nochmal tippen", home);
   else { $("#back").textContent = "‹ Pause"; $("#back").onclick = home; }
+  if(typeof bindHints === "function") bindHints();
   if(q.type === "mc"){
     app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
       app.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-pressed","false"));
@@ -602,6 +606,7 @@ function result(){
     <div class="qtitle">${mode === "err" ? "Fehlerrunde · " : ""}${esc(n.name)}</div>
     <div class="score" style="color:var(--${lv})">${p} %</div>
     <p>${score} von ${qs.length} richtig${mode === "err" ? (wrong.length ? `, ${wrong.length} noch offen` : ", alle Fehler aufgearbeitet") : ""}</p>
+    ${mode !== "err" && typeof hintHtml === "function" ? hintHtml("result") : ""}
     <div class="rec"><strong>${mode === "err" ? (wrong.length ? "Diese Fragen sitzen noch nicht:" : "Stark, alle Fehler sitzen jetzt.") : recText(p)}</strong>
       ${wrong.length ? `<ul class="miss">${wrong.map(id=>{ const q=qById(id); return q ? `<li>${esc(q.ex || q.q)}</li>` : ""; }).join("")}</ul>` : ""}</div>
     ${typeof wdhTipHtml === "function" ? wdhTipHtml() : ""}
@@ -614,6 +619,7 @@ function result(){
     <button class="secondary" id="home">Zur Übersicht</button>`;
   $("#back").onclick = home; $("#home").onclick = home; $("#again").onclick = ()=>beginRun(n, "all");
   if(typeof bindWdhTip === "function") bindWdhTip();
+  if(typeof bindHints === "function") bindHints();
   if(wrong.length){
     $("#errs").onclick = ()=>beginRun(n, "err", wrong.slice());
     $("#tcopy").onclick = ()=>{ const ta = $("#texp"), t = $("#ttoast"); const ok = ()=>{ t.textContent = "Kopiert. Jetzt einfügen, wo du ihn brauchst."; };

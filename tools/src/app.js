@@ -134,6 +134,7 @@ function lernenHome(){
   app.innerHTML = `<div class="lgrid">${sideHtml(null)}<section>
     <h1>Lernen</h1>
     <p class="lead">Lernbegleiter und Lernzettel zu jedem Test, nach Fach oder nach Zeitplan sortiert. Neue Inhalte kommen mit Updates automatisch dazu.</p>
+    ${hintHtml("lernen") || (Object.keys(store).length >= 3 ? hintHtml("save") : "")}
     ${todayStrip()}
     ${wdhStrip()}
     <input id="lsearch" class="txt search" type="search" placeholder="Suchen, z. B. Pinguecula" aria-label="In allen Inhalten suchen" autocomplete="off" value="${esc(lq)}">
@@ -158,7 +159,7 @@ function lernenHome(){
   </section></div>`;
   bindSide();
   const tg = $("#tgo"); if(tg) tg.onclick = ()=>kartenStart();
-  bindWdhTip(); const wo = $("#wdhopen"); if(wo) wo.onclick = wdhView;
+  bindWdhTip(); bindHints(); const wo = $("#wdhopen"); if(wo) wo.onclick = wdhView;
   app.querySelectorAll("[data-lv]").forEach(b=>b.onclick = ()=>{ lView = b.dataset.lv; try{ localStorage.setItem("ml-lview", lView); }catch(e){} lernenHome(); });
   app.querySelectorAll("[data-phase]").forEach(b=>b.onclick = ()=>phaseView(b.dataset.phase));
   const tl = $("#tlast"); if(tl) tl.onclick = ()=>chapterView("t-" + lastTest().id);
@@ -412,6 +413,7 @@ function cardView(){
   app.innerHTML = `
     <div class="top"><button class="link" id="back">‹ Karteikarten</button><span class="count">${ses.queue.length} übrig</span></div>
     <div class="bar"><i style="width:${ses.done / (ses.done + ses.queue.length) * 100}%"></i></div>
+    ${hintHtml("card")}
     <div class="card">
       <div class="qtitle">${esc(c.fach)} · ${esc(c.n.name)}${isNew ? ` · <span class="newtag">neu</span>` : ""}</div>
       ${q.type === "label" ? figHtml(q) : ""}
@@ -430,7 +432,7 @@ function cardView(){
     <p class="small kbd">Tastatur: Leertaste deckt auf, 1–4 bewertet.</p>`;
   $("#back").onclick = kartenHome;
   const so = $("#showo"); if(so) so.onclick = ()=>{ $("#optbox").classList.remove("hidden"); so.remove(); };
-  $("#flip").onclick = flipCard;
+  $("#flip").onclick = flipCard; bindHints();
   app.querySelectorAll("[data-g]").forEach(b=>b.onclick = ()=>rateCard(+b.dataset.g));
   window.scrollTo(0,0);
 }
@@ -440,6 +442,8 @@ function flipCard(){
   const ob = $("#optbox"); if(ob) ob.classList.remove("hidden"); const so = $("#showo"); if(so) so.remove();
   const q = ses.queue[0].q;
   if(q.type === "mc"){ app.querySelectorAll(".copts li").forEach((li,i)=>{ if(i === q.a) li.classList.add("ok"); }); }
+  const tb = app.querySelector(".tipbox"); if(tb) tb.remove();
+  const rh = hintHtml("rate"); if(rh){ $("#rate").insertAdjacentHTML("beforebegin", rh); $("#rate").classList.add("pulse"); bindHints(); }
   const r = app.querySelector("#rate [data-g='3']"); if(r) r.focus({ preventScroll: true });
 }
 function rateCard(g){
@@ -535,6 +539,31 @@ function updateInstall(){
 const startTest = start;
 start = function(id){ setTab("tests"); startTest(id); };
 
+/* ------------------ Tipps im richtigen Moment (statt langer Anleitung vorab) ------------------ */
+const HINT_KEY = "ml-hints";
+let hints = (()=>{ try{ return JSON.parse(localStorage.getItem(HINT_KEY) || "{}"); }catch(e){ return {}; } })();
+function saveHints(){ try{ localStorage.setItem(HINT_KEY, JSON.stringify(hints)); }catch(e){} }
+const HINTS = {
+  lernen: { t: "Hier liest du", h: "Oben wählst du „Nach Fach“ oder „Nach Zeitplan“. Die Phase, in der du gerade bist, ist mit <b>jetzt</b> markiert. Zu jedem Test gibt es einen Lernzettel zum Durchlesen." },
+  tests: { t: "So findest du den richtigen Test", h: "Die Tests sind nach Kursphase sortiert. Fang mit der Phase an, die mit <b>jetzt</b> markiert ist. Mit „‹ Pause“ unterbrichst du einen Test und machst später an derselben Stelle weiter." },
+  num: { t: "Rechenaufgabe", h: "Erst auf Papier rechnen, dann nur die Zahl eintippen. Komma oder Punkt ist egal, kleine Rundungsunterschiede zählen als richtig." },
+  result: { t: "So liest du dein Ergebnis", h: `<span class="badge b-good">ab 80 %</span> sitzt &nbsp;<span class="badge b-mid">60–79 %</span> Fehler nacharbeiten &nbsp;<span class="badge b-bad">unter 60 %</span> Thema nochmal lesen.<br>Am schnellsten besser wirst du mit „Nur die Fehler wiederholen“.` },
+  card: { t: "Erst denken, dann aufdecken", h: "Gib die Antwort im Kopf oder laut, bevor du auf „Antwort zeigen“ tippst. Nur so merkst du, ob du es wirklich weißt." },
+  rate: { t: "Jetzt ehrlich bewerten", h: "<b>Nochmal</b> = wusste ich nicht · <b>Schwer</b> = nur mit Mühe · <b>Gut</b> = saß · <b>Leicht</b> = sofort gewusst. Danach plant die App, wann die Karte wiederkommt. Wer zu oft „Gut“ drückt, sieht schwierige Karten zu selten." },
+  wdh: { t: "Deine Wiederholungsliste", h: "Sie entsteht aus deinen Tests und Karteikarten. Am besten erst lesen (Lernzettel oder Lernbegleiter), dann gezielt üben." },
+  save: { t: "Fortschritt sichern", h: "Dein Fortschritt liegt nur auf diesem Gerät. Ganz unten unter Lernen sicherst du ihn oder nimmst ihn auf ein anderes Gerät mit." }
+};
+/* Jeder Tipp erscheint, bis man „Verstanden“ tippt, höchstens aber dreimal. */
+function hintHtml(k){
+  const H = HINTS[k]; if(!H || hints[k] === -1) return "";
+  if((hints[k] || 0) >= 3){ hints[k] = -1; saveHints(); return ""; }
+  hints[k] = (hints[k] || 0) + 1; saveHints();
+  return `<div class="tipbox" role="note"><span class="tk">Tipp</span><b>${esc(H.t)}</b><p>${H.h}</p><button class="link" type="button" data-hok="${k}">Verstanden</button></div>`;
+}
+function bindHints(){
+  app.querySelectorAll("[data-hok]").forEach(b=>b.onclick = ()=>{ hints[b.dataset.hok] = -1; saveHints(); const box = b.closest(".tipbox"); if(box) box.remove(); });
+}
+
 /* ------------------ Wiederholungs-Tipp: nach X Antworten sagen, was man selbst nochmal lesen sollte ------------------ */
 const WDH_KEY = "ml-wdh", WDH_STEPS = [25, 50, 100, 0];
 let wdh = (()=>{ const d = { n: 0, every: 50, pending: false }; try{ return Object.assign(d, JSON.parse(localStorage.getItem(WDH_KEY) || "{}")); }catch(e){ return d; } })();
@@ -600,6 +629,7 @@ function wdhView(){
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Lernen</button></div>
     <h1>Das solltest du wiederholen</h1>
     <p class="lead">${L.length ? "Hier hakt es laut deinen Tests und Karteikarten gerade am meisten. Lies das Thema nochmal durch und übe danach gezielt." : "Gerade gibt es nichts, was du wiederholen musst. Mach weiter Tests und Karteikarten, dann melde ich mich wieder."}</p>
+    ${L.length ? hintHtml("wdh") : ""}
     ${L.map(wdhItem).join("")}
     <section class="subject"><h2>So entsteht die Liste</h2>
       <ul class="small"><li>Tests, deren letzter Durchgang unter 80 % lag</li><li>Fragen, die im letzten Durchgang falsch waren und noch offen sind</li><li>Karteikarten, die du mit „Nochmal“ oder öfter mit „Schwer“ bewertet hast</li></ul>
@@ -608,7 +638,7 @@ function wdhView(){
     <div class="chipsel">${WDH_STEPS.map(s=>`<button data-we="${s}" aria-pressed="${wdh.every === s}">${s ? s + " Antworten" : "aus"}</button>`).join("")}</div>
     <p class="small">${wdh.every ? `Nach je ${wdh.every} beantworteten Fragen und Karten zeigt dir die App diese Liste. Noch ${Math.max(0, wdh.every - wdh.n)} bis zum nächsten Tipp.` : "Der Tipp ist aus. Die Liste findest du trotzdem jederzeit unter Lernen."}</p>`;
   $("#back").onclick = lernenHome;
-  bindWdhItems(L);
+  bindWdhItems(L); bindHints();
   app.querySelectorAll("[data-we]").forEach(b=>b.onclick = ()=>{ wdh.every = Number(b.dataset.we); wdh.n = Math.min(wdh.n, Math.max(0, wdh.every - 1)); saveWdh(); wdhView(); });
   window.scrollTo(0,0);
 }
@@ -704,12 +734,12 @@ function tourSteps(){
         <li>Vor der PK I: das Klausurtraining in ES2</li>
       </ol>
       <div class="tip">${esc(keep)}</div>
-      <p class="small">Neue Inhalte kommen mit den Updates automatisch dazu. Diese Anleitung findest du jederzeit über das <b>?</b> oben rechts.</p>` }
+      <p class="small">Neue Inhalte kommen mit den Updates automatisch dazu. Diese Anleitung findest du jederzeit über das <b>?</b> oben rechts.</p>
+      <button class="secondary" id="hreset" type="button" style="margin-top:4px">Alle Tipps wieder einblenden</button>` }
   ];
 }
-function openTour(i){
+function tourShell(){
   closeTour(true);
-  tourI = Math.max(0, i || 0);
   tourBack = document.activeElement;
   const ov = document.createElement("div");
   ov.className = "tour"; ov.id = "tour";
@@ -719,15 +749,38 @@ function openTour(i){
   ov.addEventListener("keydown", e=>{
     e.stopPropagation();
     if(e.key === "Escape"){ e.preventDefault(); closeTour(); }
-    else if(e.key === "ArrowRight"){ e.preventDefault(); tourGo(1); }
-    else if(e.key === "ArrowLeft"){ e.preventDefault(); tourGo(-1); }
+    else if(ov.dataset.mode === "tour" && e.key === "ArrowRight"){ e.preventDefault(); tourGo(1); }
+    else if(ov.dataset.mode === "tour" && e.key === "ArrowLeft"){ e.preventDefault(); tourGo(-1); }
   });
   ov.addEventListener("click", e=>{ if(e.target === ov) closeTour(); });
+  return ov;
+}
+function openTour(i){
+  tourI = Math.max(0, i || 0);
+  const ov = tourShell(); ov.dataset.mode = "tour";
   let sx = null, sy = null;
   ov.addEventListener("touchstart", e=>{ const p = e.touches[0]; sx = p.clientX; sy = p.clientY; }, { passive: true });
   ov.addEventListener("touchend", e=>{ if(sx === null) return; const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy; sx = null;
     if(Math.abs(dx) > 60 && Math.abs(dy) < 50) tourGo(dx < 0 ? 1 : -1); }, { passive: true });
   renderTour();
+}
+/* Erster Start: kurzer Einstieg mit drei Wegen, erklärt wird dann im richtigen Moment */
+function openWelcome(){
+  const ov = tourShell(); ov.dataset.mode = "welcome";
+  const k = defaultArea(), chip = PH[k] ? PH[k].chip : "";
+  const box = ov.querySelector(".box");
+  box.innerHTML = `<h2 id="tourh" tabindex="-1">Willkommen in der Meister-Lernapp</h2>
+    <p>So lernst du hier: <b>lesen → testen → Karteikarten</b>.</p>
+    <p>Eine lange Anleitung gibt es nicht. Die App erklärt dir jede Funktion kurz in dem Moment, in dem du sie zum ersten Mal benutzt.</p>
+    <p class="small" style="margin-bottom:4px">Womit willst du anfangen?</p>
+    <button class="primary" id="w1" type="button">Ersten Test machen${chip ? ` (${esc(chip)})` : ""}</button>
+    <button class="secondary" id="w2" type="button">Karteikarten ausprobieren</button>
+    <button class="secondary" id="w3" type="button">Erst in Ruhe umschauen</button>
+    <p class="small" style="margin-top:12px">Die ausführliche Anleitung findest du jederzeit über das <b>?</b> oben rechts.</p>`;
+  box.querySelector("#w1").onclick = ()=>{ closeTour(); if(k && k !== "mix"){ area = k; saveArea(); } setTab("tests"); home(); };
+  box.querySelector("#w2").onclick = ()=>{ closeTour(); kartenStart(); };
+  box.querySelector("#w3").onclick = ()=>closeTour();
+  const h = box.querySelector("#tourh"); if(h && h.focus) h.focus({ preventScroll: true });
 }
 function tourGo(d){ const n = tourSteps().length, j = tourI + d; if(j < 0) return; if(j >= n){ closeTour(); return; } tourI = j; renderTour(); }
 function renderTour(){
@@ -746,6 +799,7 @@ function renderTour(){
   const pv = box.querySelector("#tprev"); if(pv) pv.onclick = ()=>tourGo(-1);
   box.querySelectorAll("#tskip0,#tskip").forEach(b=>b.onclick = ()=>closeTour());
   box.querySelector("#tnext").onclick = ()=>tourGo(1);
+  const hr = box.querySelector("#hreset"); if(hr) hr.onclick = ()=>{ hints = {}; saveHints(); hr.textContent = "Erledigt: Die Tipps erscheinen wieder"; hr.disabled = true; };
   const h = box.querySelector("#tourh"); if(h && h.focus) h.focus({ preventScroll: true });
 }
 function closeTour(silent){
@@ -759,7 +813,7 @@ function closeTour(silent){
 }
 function initTour(){
   const hb = $("#helpbtn"); if(hb) hb.onclick = ()=>openTour(0);
-  if(!tourSeen()) setTimeout(()=>{ if(!document.getElementById("tour")) openTour(0); }, 400);
+  if(!tourSeen()) setTimeout(()=>{ if(!document.getElementById("tour")) openWelcome(); }, 400);
 }
 
 /* ------------------ Start ------------------ */
