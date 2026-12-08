@@ -145,6 +145,35 @@ body.locked .help{display:none}
 .tour .tnav .primary,.tour .tnav .secondary{margin-top:0}
 .tour .skip{display:block;margin:6px auto 0;font-weight:400;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Offene Fragen */
+.otxt{min-height:130px;font-size:1rem;margin-top:4px}
+.kphead{margin:14px 0 6px}
+.kps{display:flex;flex-direction:column;gap:6px}
+.kp{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;line-height:1.4}
+.kp input{width:22px;height:22px;accent-color:var(--good);flex:none;margin:0}
+.kp:has(input:checked){border-color:var(--good);background:var(--good-bg)}
+.kp.miss{border-color:var(--bad)}
+.kplist{margin:4px 0 0;padding-left:20px}
+.kplist li{margin-bottom:2px}
+.ansbox .ans .kplist{font-size:1rem;font-weight:600}
+/* Klausur-Simulation */
+.simbox{background:var(--surface);border:2px solid var(--accent);border-radius:14px;padding:14px;margin:0 0 16px}
+.simbox .primary{margin-top:10px}
+.simrules{padding-left:22px;margin:0 0 14px}
+.simrules li{margin-bottom:4px}
+.simrun{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--mid);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.simbar{position:sticky;top:52px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg);padding:8px 0;margin-bottom:4px}
+.simclock{font-weight:700;font-variant-numeric:tabular-nums;font-size:1.15rem;background:var(--surface);border:2px solid var(--accent);border-radius:999px;padding:4px 12px}
+.simclock.low{border-color:var(--bad);color:var(--bad)}
+.simnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.simnav button{margin-top:0}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin-top:10px}
+.qgrid button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700}
+.qgrid button.done{background:var(--good-bg);border-color:var(--good)}
+.qgrid button.cur{outline:3px solid var(--accent);outline-offset:1px}
+.simgq{border-bottom:1px solid var(--line);padding:12px 0 16px}
+.yours{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.item[disabled]{opacity:.55}
 </style>
 </head>
 <body>

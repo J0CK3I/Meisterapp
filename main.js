@@ -310,6 +310,7 @@ function home(){
     <p class="small" style="margin:0 0 12px">${area === "mix" ? "Ein Test pro Fach mit allen Fragen, getrennt nach ES1 und Grundkurs &amp; Präsenzphasen. Du kannst jederzeit pausieren und später weitermachen, auch auf einem anderen Gerät. Am Ende Ergebnis kopieren und die Fehler wiederholen" : `<b>${esc(phaseName(area))}</b> · ${esc(PH[area].when)}`} · ${done} von ${list.length} gemacht</p>
     ${typeof hintHtml === "function" ? hintHtml("tests") : ""}
     ${area === "gk" ? EXAMS.map(examBlock).join("") : ""}
+    ${typeof simBlock === "function" && list.some(n=>/^pk1-/.test(n.id)) ? simBlock() : ""}
     <div class="chart">
       ${area === "mix" ? fächer.map(g=>`<p class="small" style="margin:0 0 2px">${esc(g)}</p>${ringsHtml(list.filter(n=>n.grp === g))}`).join("") : ringsHtml(list)}
       <div class="legend"><span style="--c:var(--good)">ab 80 %</span><span style="--c:var(--mid)">60–79 %</span><span style="--c:var(--bad)">unter 60 %</span><span style="--c:var(--ring-open)">offen</span></div>
@@ -341,6 +342,7 @@ function home(){
   $("#allhist").onclick = allHistory;
   app.querySelectorAll("[data-res]").forEach(b=>b.onclick=()=>preResult(getSet(b.dataset.res), store[b.dataset.res]));
   armed($("#reset"), "Wirklich alle Testergebnisse löschen? Nochmal tippen", ()=>{ store = {}; prog = {}; errs = {}; resetAt = Date.now(); save(); home(); });
+  if($("#simgo")) $("#simgo").onclick = ()=>simHome();
   if(typeof bindHints === "function") bindHints();
   window.scrollTo(0,0);
 }
@@ -390,8 +392,11 @@ function saveProg(i){
   save();
 }
 function clearProg(id){ prog[id] = { at: Date.now(), cleared: true }; }
+/* Zusammenhängende Teilaufgaben (Feld g) bleiben beim Mischen zusammen und in ihrer Reihenfolge */
+function qUnits(qs){ const out = [], at = {}; qs.forEach(q=>{ if(q.g && at[q.g] != null) out[at[q.g]].push(q); else { if(q.g) at[q.g] = out.length; out.push([q]); } }); return out; }
+const unitShuffle = qs => shuffle(qUnits(qs)).flat();
 function beginRun(n, mode, ids){
-  const qs = mode === "err" ? ids.map(qById).filter(Boolean) : n.mix ? mixSample(n) : shuffle(n.qs);
+  const qs = mode === "err" ? ids.map(qById).filter(Boolean) : n.mix ? mixSample(n) : unitShuffle(n.qs);
   run = { n, mode, qs, i: 0, score: 0, wrong: [], unknown: [] };
   saveProg(0); question();
 }
@@ -423,7 +428,16 @@ function start(id){
   $("#fresh").onclick = ()=>beginRun(n, "all");
   window.scrollTo(0,0);
 }
-function rightAnswer(q){ return q.type === "mc" ? q.o[q.a] : q.type === "label" ? q.show : q.ans.toLocaleString("de-DE",{maximumFractionDigits:3}) + (q.unit ? " " + q.unit : ""); }
+function rightAnswer(q){ return q.type === "mc" ? q.o[q.a] : q.type === "label" ? q.show : q.type === "open" ? q.kp.join(" · ") : q.ans.toLocaleString("de-DE",{maximumFractionDigits:3}) + (q.unit ? " " + q.unit : ""); }
+/* Antwort als HTML: offene Fragen als Liste der Lösungspunkte */
+function answerHtml(q){ return q.type === "open" ? `<ul class="kplist">${q.kp.map(k=>`<li>${esc(k)}</li>`).join("")}</ul>` : esc(rightAnswer(q)); }
+/* Offene Frage gilt als richtig, wenn mindestens drei Viertel der Lösungspunkte da sind */
+const OPEN_OK = 0.75;
+function numOk(q, value){
+  const raw = String(value).trim().replace(/\s/g,"");
+  const cands = [parseFloat(raw.replace(",", ".")), parseFloat(raw.replace(/\./g,"").replace(",", "."))].filter(x=>!isNaN(x));
+  return cands.length ? cands.some(v=>Math.abs(v - q.ans) <= q.tol) : null;
+}
 function testExport(n, score, total, wrong, mode){
   const lines = [`${mode === "err" ? "Fehlerrunde " : ""}${n.name} (${new Date().toLocaleDateString("de-DE")}): ${score}/${total} richtig (${Math.round(score/total*100)} %)`];
   if(wrong.length){ lines.push("", "Falsch beantwortet:"); wrong.forEach(id=>{ const q = qById(id); if(q) lines.push(`- ${q.type === "label" && FIGS[q.fig] ? `Bild „${FIGS[q.fig].cap}“: ${q.q}` : q.q}\n  Richtig: ${rightAnswer(q)}`); }); }
@@ -488,6 +502,10 @@ function question(){
       <input id="lblin" class="txt" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Name der Struktur" aria-label="Name der markierten Struktur">
       <p class="hint">Deutsch oder lateinisch, kleine Tippfehler sind ok.</p>
       <button class="secondary" id="idk">Lösung zeigen</button>`;
+  } else if(q.type === "open"){
+    body = `<textarea id="opin" class="otxt" placeholder="Deine Antwort in Stichworten, oder auf Papier schreiben" aria-label="Deine Antwort"></textarea>
+      <p class="hint">${q.pts ? `${q.pts} Punkte · ` : ""}Offene Frage wie in der Klausur: erst selbst antworten, dann Lösung aufdecken und abhaken.</p>
+      <div id="kpbox"></div>`;
   } else {
     body = `<label class="num"><input id="numin" inputmode="decimal" autocomplete="off" placeholder="Ergebnis" aria-label="Ergebnis in ${q.unit}"><span class="unit">${esc(q.unit)}</span></label>
       ${q.hint ? `<p class="hint">Tipp: ${esc(q.hint)}</p>` : ""}<p class="hint">Komma als Dezimalzeichen, Tausenderpunkte sind ok. Runde auf 2 Nachkommastellen.</p>
@@ -498,10 +516,10 @@ function question(){
     <div class="bar"><i style="width:${i/qs.length*100}%"></i></div>
     <div class="qtitle">${esc(n.pre ? n.name + " · " + q.f : (run.mode === "err" ? "Fehlerrunde · " : "") + n.name)}</div>
     <p class="q">${esc(q.q)}</p>
-    ${q.type === "num" && typeof hintHtml === "function" ? hintHtml("num") : ""}
+    ${(q.type === "num" || q.type === "open") && typeof hintHtml === "function" ? hintHtml(q.type) : ""}
     ${body}
     <div id="fbx"></div>
-    <button class="primary" id="check" ${q.type==="mc"?"disabled":""}>Antwort prüfen</button>`;
+    <button class="primary" id="check" ${q.type==="mc"?"disabled":""}>${q.type === "open" ? "Lösung zeigen" : "Antwort prüfen"}</button>`;
   if(n.pre) armed($("#back"), "Abbrechen? Nochmal tippen", home);
   else { $("#back").textContent = "‹ Pause"; $("#back").onclick = home; }
   if(typeof bindHints === "function") bindHints();
@@ -510,6 +528,9 @@ function question(){
       app.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-pressed","false"));
       b.setAttribute("aria-pressed","true"); run.pick = +b.dataset.j; $("#check").disabled = false;
     });
+  } else if(q.type === "open"){
+    $("#check").onclick = ()=>{ revealOpen(q); $("#check").textContent = "Bewertung übernehmen"; $("#check").onclick = check; };
+    window.scrollTo(0,0); return;
   } else {
     const inp = $("#numin") || $("#lblin"); inp.focus({preventScroll:true});
     inp.addEventListener("keydown", e=>{ if(e.key==="Enter") check(); });
@@ -518,10 +539,28 @@ function question(){
   $("#check").onclick = check;
   window.scrollTo(0,0);
 }
+/* Lösungspunkte einer offenen Frage zum Abhaken einblenden */
+function kpHtml(q, prefix){
+  return `<p class="small kphead"><b>Lösung</b> · Hake ab, was in deiner Antwort vorkam:</p>
+    <div class="kps">${q.kp.map((k,j)=>`<label class="kp"><input type="checkbox" data-kp="${prefix || ""}${j}"><span>${esc(k)}</span></label>`).join("")}</div>`;
+}
+function revealOpen(q){
+  const box = $("#kpbox"); if(!box) return;
+  box.innerHTML = kpHtml(q);
+  const inp = $("#opin"); if(inp) inp.readOnly = true;
+}
 function check(idk){
   const q = run.qs[run.i];
-  let ok, right, unknown = false;
-  if(q.type === "mc"){
+  let ok, right, unknown = false, openNote = "";
+  if(q.type === "open"){
+    const boxes = [...app.querySelectorAll(".kp input")];
+    const got = boxes.filter(b=>b.checked).length;
+    boxes.forEach(b=>{ b.disabled = true; if(!b.checked) b.closest(".kp").classList.add("miss"); });
+    ok = got / q.kp.length >= OPEN_OK;
+    unknown = !got && !String(($("#opin") || {}).value || "").trim();
+    openNote = `${got} von ${q.kp.length} Lösungspunkten`;
+    right = "";
+  } else if(q.type === "mc"){
     if(run.pick === null) return;
     unknown = run.pick === -1;
     ok = !unknown && run.order[run.pick].k === q.a;
@@ -576,7 +615,8 @@ function check(idk){
   if(typeof wdhCount === "function") wdhCount(1);
   saveProg(run.i + 1);
   const note = (q.type === "label" && run.guessNote) ? `<p style="margin-bottom:6px">${esc(run.guessNote)}</p>` : "";
-  $("#fbx").innerHTML = `<div class="fb ${ok?"ok":"no"}" role="status"><strong>${ok?"Richtig.":(unknown?"Kein Problem. Richtig ist: ":"Nicht ganz. Richtig ist: ")+esc(right)}</strong>${note}<p>${esc(q.e)}</p></div>`;
+  const head = q.type === "open" ? (ok ? `Richtig: ${openNote}.` : `Noch nicht ganz: ${openNote}. Die Frage kommt in deine Fehlerliste.`) : (ok?"Richtig.":(unknown?"Kein Problem. Richtig ist: ":"Nicht ganz. Richtig ist: ")+esc(right));
+  $("#fbx").innerHTML = `<div class="fb ${ok?"ok":"no"}" role="status"><strong>${head}</strong>${note}<p>${esc(q.e)}</p></div>`;
   if(q.type === "label"){ const fig = app.querySelector(".fig"); if(fig && fig.scrollIntoView) fig.scrollIntoView({block:"start", behavior:"smooth"}); }
   const btn = $("#check");
   btn.textContent = run.i < run.qs.length-1 ? "Nächste Frage" : "Ergebnis ansehen";
@@ -900,7 +940,7 @@ function chapterView(id, hl){
   let body;
   if(c.kind === "lb") body = md(c.text);
   else body = `<p class="small">Kurzfassung aus den ${n.qs.length} Testfragen: Frage, richtige Antwort, Erklärung.</p>` +
-    n.qs.map(q=>`<div class="qa">${q.type === "label" ? figHtml(q, true) : ""}<div class="qq">${esc(q.q)}</div><div class="aa">${esc(rightAnswer(q))}</div><div class="ee">${esc(q.e)}</div></div>`).join("");
+    n.qs.map(q=>`<div class="qa">${q.type === "label" ? figHtml(q, true) : ""}<div class="qq">${esc(q.q)}</div><div class="aa">${answerHtml(q)}</div><div class="ee">${esc(q.e)}</div></div>`).join("");
   const cc = n ? allCards().filter(k=>k.n.id === n.id) : [];
   const learned = cc.filter(k=>cs.c[k.k]).length;
   app.innerHTML = `<div class="lgrid">${sideHtml(c.fach)}<section>
@@ -1092,8 +1132,9 @@ function cardView(){
       ${q.type === "label" ? figHtml(q) : ""}
       <div class="front">${esc(q.q)}</div>
       ${q.type === "num" ? `<p class="hint">Rechenaufgabe: Ergebnis in ${esc(q.unit)}${q.hint ? ` · Tipp: ${esc(q.hint)}` : ""}</p>` : ""}
+      ${q.type === "open" ? `<p class="hint">Offene Frage${q.pts ? ` · ${q.pts} Punkte` : ""}: Antworte in Stichworten, dann aufdecken.</p>` : ""}
       ${q.type === "mc" ? (needsOpts(q) ? opts : `<button class="link" id="showo">Auswahl anzeigen</button><div id="optbox" class="hidden">${opts}</div>`) : ""}
-      <div id="ansbox" class="ansbox hidden"><div class="ans">${esc(rightAnswer(q))}</div><p>${esc(q.e)}</p></div>
+      <div id="ansbox" class="ansbox hidden"><div class="ans">${answerHtml(q)}</div><p>${esc(q.e)}</p></div>
     </div>
     <button class="primary" id="flip">Antwort zeigen</button>
     <div class="rate hidden" id="rate" role="group" aria-label="Wie gut saß die Antwort?">
@@ -1157,7 +1198,7 @@ document.addEventListener("keydown", e=>{
 /* ------------------ Sichern & Übertragen ------------------ */
 const STANDALONE = !window.claude;
 function backupCode(){
-  const o = { app: "meister-lernapp", v: 1, at: Date.now(), store, prog, errs, resetAt, cards: cs };
+  const o = { app: "meister-lernapp", v: 1, at: Date.now(), store, prog, errs, resetAt, cards: cs, sim: simHist };
   return btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 }
 function restoreCode(text){
@@ -1167,6 +1208,7 @@ function restoreCode(text){
   store = mergeStores(o.store || {}, store, resetAt);
   prog = mergeTs(o.prog, prog); errs = mergeTs(o.errs, errs);
   if(o.cards) cs = mergeCards(normCards(o.cards), cs);
+  if(Array.isArray(o.sim)){ const seen = new Set(simHist.map(h=>h.at)); o.sim.forEach(h=>{ if(h && h.at && !seen.has(h.at)) simHist.push(h); }); simHist.sort((a,b)=>b.at - a.at); saveSimHist(); }
   save(); saveCards();
 }
 function backupHtml(){
@@ -1219,6 +1261,7 @@ function saveHints(){ try{ localStorage.setItem(HINT_KEY, JSON.stringify(hints))
 const HINTS = {
   lernen: { t: "Hier liest du", h: "Oben wählst du „Nach Fach“ oder „Nach Zeitplan“. Die Phase, in der du gerade bist, ist mit <b>jetzt</b> markiert. Zu jedem Test gibt es einen Lernzettel zum Durchlesen." },
   tests: { t: "So findest du den richtigen Test", h: "Die Tests sind nach Kursphase sortiert. Fang mit der Phase an, die mit <b>jetzt</b> markiert ist. Mit „‹ Pause“ unterbrichst du einen Test und machst später an derselben Stelle weiter." },
+  open: { t: "Offene Frage wie in der Klausur", h: "Schreib deine Antwort in Stichworten, hier oder auf Papier. Dann „Lösung zeigen“ und ehrlich abhaken, was du hattest. Ab drei Vierteln der Punkte zählt sie als richtig, sonst kommt sie in deine Fehlerliste." },
   num: { t: "Rechenaufgabe", h: "Erst auf Papier rechnen, dann nur die Zahl eintippen. Komma oder Punkt ist egal, kleine Rundungsunterschiede zählen als richtig." },
   result: { t: "So liest du dein Ergebnis", h: `<span class="badge b-good">ab 80 %</span> sitzt &nbsp;<span class="badge b-mid">60–79 %</span> Fehler nacharbeiten &nbsp;<span class="badge b-bad">unter 60 %</span> Thema nochmal lesen.<br>Am schnellsten besser wirst du mit „Nur die Fehler wiederholen“.` },
   card: { t: "Erst denken, dann aufdecken", h: "Gib die Antwort im Kopf oder laut, bevor du auf „Antwort zeigen“ tippst. Nur so merkst du, ob du es wirklich weißt." },
@@ -1487,6 +1530,200 @@ function closeTour(silent){
 function initTour(){
   const hb = $("#helpbtn"); if(hb) hb.onclick = ()=>openTour(0);
   if(!tourSeen()) setTimeout(()=>{ if(!document.getElementById("tour")) openWelcome(); }, 400);
+}
+
+/* ------------------ Klausur-Simulation ------------------ */
+/* Ein Modul wie am Klausurtag: feste Zeit, keine Rückmeldung zwischendurch, am Ende Punkte und Note.
+   Punkte pro Frage: q.pts, sonst offen 4, Rechnung 2, Auswahl 1. Faustregel: 1 Punkt ≈ 1 Minute. */
+const NOTEN = [[96,"1,0"],[92,"1,3"],[88,"1,7"],[84,"2,0"],[81,"2,3"],[77,"2,7"],[72,"3,0"],[67,"3,3"],[58,"3,7"],[50,"4,0"],[30,"5,0"],[0,"6,0"]];
+const noteOf = p => NOTEN.find(([g])=>p >= g)[1];
+const noteLv = p => p >= 77 ? "good" : p >= 50 ? "mid" : "bad";
+const SIM = { name: "PK I", date: "Mo 01.03.2027", mods: [
+  { k: "m1", t: "8:00–9:00", min: 60, parts: [{ f: "Kontaktlinsenlehre", test: "pk1-kl", min: 60 }] },
+  { k: "m4", t: "9:15–9:55", min: 40, parts: [{ f: "Allgemeine Optik & Instrumente", test: "pk1-ao", min: 40 }] },
+  { k: "m3", t: "10:15–11:30", min: 75, parts: [{ f: "Werkstoffkunde", test: "pk1-wk", min: 25 }, { f: "Brillenanpassung", test: "pk1-ba", min: 25 }, { f: "Brillenlehre", test: "pk1-bl", min: 25 }] },
+  { k: "m6", t: "12:45–13:30", min: 45, parts: [{ f: "BWL", test: "pk1-bwl", min: 45 }] },
+  { k: "m5", t: "13:45–14:25", min: 40, parts: [{ f: "Biomedizin", test: "pk1-bm", min: 20 }, { f: "Physiologische Optik", test: "pk1-po", min: 20 }] },
+  { k: "m2", t: "14:40–15:40", min: 60, parts: [{ f: "Augenglasbestimmung", test: "pk1-agb", min: 30 }, { f: "Mathematik", test: "pk1-ma", min: 30 }] } ] };
+const simMod = k => SIM.mods.find(m=>m.k === k);
+const simParts = m => m.parts.filter(p=>getSet(p.test));
+const simMin = m => simParts(m).reduce((s,p)=>s + p.min, 0);
+const simName = m => simParts(m).map(p=>p.f).join(" · ");
+const qPts = q => q.pts || (q.type === "open" ? 4 : q.type === "num" ? 2 : 1);
+const SIM_RUN = "ml-sim-run", SIM_HIST = "ml-sim";
+let simRun = (()=>{ try{ return JSON.parse(localStorage.getItem(SIM_RUN) || "null"); }catch(e){ return null; } })();
+let simHist = (()=>{ try{ const h = JSON.parse(localStorage.getItem(SIM_HIST) || "[]"); return Array.isArray(h) ? h : []; }catch(e){ return []; } })();
+let simTimer = null;
+function saveSimRun(){ try{ simRun ? localStorage.setItem(SIM_RUN, JSON.stringify(simRun)) : localStorage.removeItem(SIM_RUN); }catch(e){} }
+function saveSimHist(){ try{ localStorage.setItem(SIM_HIST, JSON.stringify(simHist.slice(0, 40))); }catch(e){} }
+const simLeft = ()=>simRun ? Math.max(0, simRun.end - Date.now()) : 0;
+const mmss = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+/* Fragen für ein Fach auswählen: Teilaufgaben (Feld g) bleiben zusammen. Zuerst offene und Rechenaufgaben bis ca. ¾ der Zeit,
+   dann Auswahlfragen, Rest wieder auffüllen (höchstens 10 % über der Zeit). Am Ende in der Reihenfolge des Tests. */
+function simPick(test, budget){
+  const all = getSet(test).qs.filter(q=>["mc","num","open"].includes(q.type));
+  const units = shuffle(qUnits(all)), pts = u => u.reduce((s,q)=>s + qPts(q), 0), big = u => u.some(q=>q.type !== "mc");
+  /* Eine offene Frage und die Auswahlfragen zum selben Inhalt (Feld alt) kommen nicht zusammen dran */
+  const twin = {}; all.forEach(q=>(q.alt || []).forEach(id=>{ (twin[q.id] = twin[q.id] || []).push(id); (twin[id] = twin[id] || []).push(q.id); }));
+  const out = [], blocked = new Set(); let sum = 0;
+  const add = (u, cap)=>{ if(out.includes(u) || sum + pts(u) > cap || u.some(q=>blocked.has(q.id))) return; out.push(u); sum += pts(u); u.forEach(q=>(twin[q.id] || []).forEach(id=>blocked.add(id))); };
+  units.filter(big).forEach(u=>add(u, budget * 0.75));
+  units.filter(u=>!big(u)).forEach(u=>add(u, budget));
+  units.forEach(u=>add(u, budget * 1.1));
+  return out.flat().sort((a,b)=>all.indexOf(a) - all.indexOf(b));
+}
+const simFin = ()=>!!simRun && (!!simRun.done || !simLeft());
+function simClean(){ if(simRun && (simRun.saved || !simMod(simRun.mod))){ simRun = null; saveSimRun(); } }
+function simBlock(){
+  simClean();
+  const last = simHist[0];
+  const run = simRun && simMod(simRun.mod);
+  return `<section class="simbox">
+    <h2 style="margin-top:0">Klausur-Simulation ${SIM.name}</h2>
+    <p class="small" style="margin:0">Ein Modul wie am Klausurtag: mit Zeitlimit, ohne Lösungen zwischendurch, am Ende Punkte und Note nach Notenschlüssel.</p>
+    ${run ? `<p class="small" style="margin:8px 0 0"><b>Läuft:</b> ${esc(simName(run))} · ${simFin() ? "fertig, noch nicht ausgewertet" : `noch ${mmss(simLeft())} Min`}</p>` : last ? `<p class="small" style="margin:8px 0 0">Zuletzt: ${esc(last.name)} · ${last.p} % · Note ${last.note}</p>` : ""}
+    <button class="primary" id="simgo">${run ? "Simulation fortsetzen" : "Simulation öffnen"}</button></section>`;
+}
+function simHome(){
+  currentView = "simhome"; setTab("tests"); stopSimTimer(); simClean();
+  const run = simRun && simMod(simRun.mod);
+  const lastOf = k => simHist.find(h=>h.mod === k);
+  app.innerHTML = `
+    <div class="top"><button class="link" id="back">‹ Tests</button></div>
+    <h1>Klausur-Simulation ${SIM.name}</h1>
+    <p class="lead">${SIM.date}. Wähl ein Modul und schreib es wie in der Klausur.</p>
+    <ol class="simrules">
+      <li>Die Zeit läuft ab dem Start, auch wenn du die App kurz verlässt.</li>
+      <li>Du kannst zwischen den Fragen springen. Lösungen gibt es erst nach der Abgabe.</li>
+      <li>Offene Fragen schreibst du in Stichworten, am besten parallel auf Papier. Nach der Abgabe hakst du ehrlich ab, was du hattest.</li>
+      <li>Die Note entspricht dem Notenschlüssel: 50 % = 4,0, ab 96 % = 1,0.</li>
+    </ol>
+    ${run ? `<div class="simrun"><b>Läuft gerade:</b> ${esc(simName(run))}<br><span class="small">${simFin() ? "Abgegeben oder Zeit abgelaufen, noch nicht ausgewertet." : `Restzeit ${mmss(simLeft())} Min · ${Object.keys(simRun.ans).length} von ${simRun.qs.length} beantwortet`}</span>
+      <button class="primary" id="simcont">${simFin() ? "Jetzt auswerten" : "Weiterschreiben"}</button>
+      <button class="secondary" id="simdrop">Simulation verwerfen</button></div>` : ""}
+    <h2>Module am Klausurtag</h2>
+    ${SIM.mods.map(m=>{
+      const parts = simParts(m), h = lastOf(m.k);
+      if(!parts.length) return "";
+      const missing = m.parts.filter(p=>!getSet(p.test)).map(p=>p.f);
+      return `<button class="item" data-sim="${m.k}" ${run ? "disabled" : ""}><span class="t"><span class="name">${esc(m.t)} · ${esc(simName(m))}</span>
+        <span class="meta">${simMin(m)} Min${parts.length > 1 ? " · " + parts.map(p=>`${esc(p.f)} ${p.min}`).join(" · ") : ""}${missing.length ? ` · ohne ${esc(missing.join(", "))}` : ""}${h ? ` · zuletzt ${h.p} %` : ""}</span></span>
+        ${h ? `<span class="badge b-${noteLv(h.p)}">${h.note}</span>` : `<span class="badge b-open">offen</span>`}</button>`;
+    }).join("")}
+    ${simHist.length ? `<h2>Bisherige Simulationen</h2><div class="simhist">${simHist.slice(0, 8).map(h=>`<div class="frow"><span><b>${esc(h.name)}</b><br><span class="small">${fmtDate(h.at)} · ${h.pts} von ${h.max} Punkten · ${h.used} Min</span></span><span class="badge b-${noteLv(h.p)}">${h.p} % · ${h.note}</span></div>`).join("")}</div>` : ""}`;
+  $("#back").onclick = home;
+  app.querySelectorAll("[data-sim]").forEach(b=>b.onclick = ()=>simStart(b.dataset.sim));
+  if(run){ $("#simcont").onclick = ()=>simFin() ? simGrade(!simRun.done) : simQ(); armed($("#simdrop"), "Wirklich verwerfen? Nochmal tippen", ()=>{ simRun = null; saveSimRun(); simHome(); }); }
+  window.scrollTo(0,0);
+}
+function simStart(k){
+  const m = simMod(k); if(!m) return;
+  const qs = [];
+  simParts(m).forEach((p, pi)=>simPick(p.test, p.min).forEach(q=>qs.push({ id: q.id, t: p.test, pi })));
+  const ord = {};
+  qs.forEach(x=>{ const q = qById(x.id); if(q.type === "mc") ord[x.id] = shuffle(q.o.map((_, j)=>j)); });
+  simRun = { mod: k, qs, ord, ans: {}, kp: {}, i: 0, start: Date.now(), end: Date.now() + simMin(m) * 60000 };
+  saveSimRun(); simQ();
+}
+function stopSimTimer(){ if(simTimer){ clearInterval(simTimer); simTimer = null; } }
+function simTick(){
+  if(currentView !== "sim" || !simRun){ stopSimTimer(); return; }
+  const el = $("#simclock"), left = simLeft();
+  if(el){ el.textContent = mmss(left); el.classList.toggle("low", left < 5 * 60000); }
+  if(!left){ stopSimTimer(); simGrade(true); }
+}
+function simQ(){
+  if(!simRun) return simHome();
+  if(simFin()) return simGrade(!simRun.done);
+  currentView = "sim"; setTab("tests");
+  const m = simMod(simRun.mod), parts = simParts(m), x = simRun.qs[simRun.i], q = qById(x.id), a = simRun.ans[x.id];
+  let body;
+  if(q.type === "mc") body = `<div class="opts" role="group" aria-label="Antwortmöglichkeiten">${simRun.ord[x.id].map(j=>`<button class="opt" data-j="${j}" aria-pressed="${a === j}">${esc(q.o[j])}</button>`).join("")}</div>`;
+  else if(q.type === "num") body = `<label class="num"><input id="simin" inputmode="decimal" autocomplete="off" placeholder="Ergebnis" aria-label="Ergebnis in ${esc(q.unit)}" value="${a == null ? "" : esc(a)}"><span class="unit">${esc(q.unit)}</span></label><p class="hint">Rechenweg auf Papier, hier nur das Ergebnis.</p>`;
+  else body = `<textarea id="simin" class="otxt" placeholder="Deine Antwort in Stichworten" aria-label="Deine Antwort">${a == null ? "" : esc(a)}</textarea><p class="hint">Stichworte reichen, gern auch auf Papier. Nach der Abgabe vergleichst du mit der Lösung.</p>`;
+  const n = simRun.qs.length, last = simRun.i === n - 1;
+  app.innerHTML = `
+    <div class="simbar"><button class="link" id="back">‹ Pause</button><span class="simclock" id="simclock" aria-label="Restzeit">${mmss(simLeft())}</span><span class="count">Frage ${simRun.i + 1} von ${n}</span></div>
+    <div class="bar"><i style="width:${Object.keys(simRun.ans).length / n * 100}%"></i></div>
+    <div class="qtitle">${esc(parts[x.pi] ? parts[x.pi].f : "")} · ${qPts(q)} ${qPts(q) === 1 ? "Punkt" : "Punkte"}</div>
+    <p class="q">${esc(q.q)}</p>
+    ${body}
+    <div class="simnav"><button class="secondary" id="simprev" ${simRun.i ? "" : "disabled"}>‹ Zurück</button><button class="primary" id="simnext">${last ? "Zur Übersicht" : "Weiter ›"}</button></div>
+    <details class="rules" ${last ? "open" : ""}><summary>Alle Fragen (${Object.keys(simRun.ans).length} von ${n} beantwortet)</summary>
+      <div class="qgrid">${simRun.qs.map((y, j)=>`<button data-qi="${j}" class="${simRun.ans[y.id] != null && simRun.ans[y.id] !== "" ? "done" : ""}${j === simRun.i ? " cur" : ""}" aria-label="Frage ${j + 1}">${j + 1}</button>`).join("")}</div></details>
+    <button class="secondary" id="simsubmit">Abgeben und auswerten</button>`;
+  const store1 = v=>{ if(v === "" || v == null) delete simRun.ans[x.id]; else simRun.ans[x.id] = v; saveSimRun(); };
+  if(q.type === "mc") app.querySelectorAll(".opt").forEach(b=>b.onclick = ()=>{ app.querySelectorAll(".opt").forEach(y=>y.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); store1(+b.dataset.j); });
+  else { const inp = $("#simin"); inp.addEventListener("input", ()=>store1(inp.value.trim() ? inp.value : "")); }
+  const go = j=>{ simRun.i = j; saveSimRun(); simQ(); };
+  $("#back").onclick = simHome;
+  $("#simprev").onclick = ()=>go(simRun.i - 1);
+  $("#simnext").onclick = ()=>last ? (app.querySelector("details.rules").open = true) : go(simRun.i + 1);
+  app.querySelectorAll("[data-qi]").forEach(b=>b.onclick = ()=>go(+b.dataset.qi));
+  const open = n - Object.keys(simRun.ans).length;
+  armed($("#simsubmit"), open ? `${open} ${open === 1 ? "Frage" : "Fragen"} offen. Trotzdem abgeben? Nochmal tippen` : "Wirklich abgeben? Nochmal tippen", ()=>simGrade());
+  stopSimTimer(); simTimer = setInterval(simTick, 1000);
+  window.scrollTo(0,0);
+}
+/* Nach der Abgabe: offene Fragen selbst bewerten */
+function simGrade(timeUp){
+  stopSimTimer();
+  if(!simRun) return simHome();
+  if(!simRun.done){ simRun.done = Math.min(Date.now(), simRun.end); saveSimRun(); }
+  const open = simRun.qs.map((x, j)=>({ x, j, q: qById(x.id) })).filter(o=>o.q.type === "open");
+  if(!open.length) return simResult();
+  currentView = "simgrade"; setTab("tests");
+  app.innerHTML = `
+    <div class="top"><span class="count">${timeUp ? "Die Zeit ist um." : "Abgegeben."}</span></div>
+    <h1>Offene Fragen bewerten</h1>
+    <p class="lead">Vergleich deine Antwort mit der Lösung und hake ehrlich ab, was du hattest. Danach rechnet die App Punkte und Note aus.</p>
+    ${open.map(o=>`<div class="simgq"><div class="qtitle">Frage ${o.j + 1} · ${qPts(o.q)} Punkte</div><p class="q">${esc(o.q.q)}</p>
+      <div class="yours"><span class="small">Deine Antwort</span><div>${simRun.ans[o.x.id] ? esc(simRun.ans[o.x.id]).replace(/\n/g, "<br>") : "<i>keine Antwort, oder auf Papier</i>"}</div></div>
+      ${kpHtml(o.q, o.x.id + ":")}</div>`).join("")}
+    <button class="primary" id="simeval">Auswerten</button>`;
+  app.querySelectorAll(".kp input").forEach(b=>{ const [id, j] = b.dataset.kp.split(":"); b.checked = (simRun.kp[id] || []).includes(+j); b.onchange = ()=>{ const s = new Set(simRun.kp[id] || []); b.checked ? s.add(+j) : s.delete(+j); simRun.kp[id] = [...s]; saveSimRun(); }; });
+  $("#simeval").onclick = simResult;
+  window.scrollTo(0,0);
+}
+function simScore(x){
+  const q = qById(x.id), max = qPts(q), a = simRun.ans[x.id];
+  if(q.type === "mc") return a === q.a ? max : 0;
+  if(q.type === "num") return a != null && numOk(q, a) ? max : 0;
+  return Math.round((simRun.kp[x.id] || []).length / q.kp.length * max * 2) / 2;
+}
+function simResult(){
+  stopSimTimer();
+  if(!simRun) return simHome();
+  currentView = "simresult"; setTab("tests");
+  const m = simMod(simRun.mod), parts = simParts(m);
+  const rows = parts.map((p, pi)=>{ const xs = simRun.qs.filter(x=>x.pi === pi); const pts = xs.reduce((s,x)=>s + simScore(x), 0), max = xs.reduce((s,x)=>s + qPts(qById(x.id)), 0); return { f: p.f, test: p.test, pts, max, p: max ? Math.round(pts / max * 100) : 0 }; });
+  const pts = rows.reduce((s,r)=>s + r.pts, 0), max = rows.reduce((s,r)=>s + r.max, 0), p = max ? Math.round(pts / max * 100) : 0;
+  const used = Math.max(1, Math.round(((simRun.done || Date.now()) - simRun.start) / 60000));
+  const miss = simRun.qs.filter(x=>simScore(x) < qPts(qById(x.id)));
+  if(!simRun.saved){
+    simHist.unshift({ at: Date.now(), mod: m.k, name: simName(m), pts, max, p, note: noteOf(p), used, parts: rows.map(r=>({ f: r.f, pts: r.pts, max: r.max })) });
+    saveSimHist();
+    miss.filter(x=>simRun.ans[x.id] != null || (simRun.kp[x.id] || []).length).forEach(x=>{ const e = errs[x.t] && errs[x.t].ids ? errs[x.t] : { ids: [] }; if(!e.ids.includes(x.id)) e.ids.push(x.id); e.at = Date.now(); errs[x.t] = e; });
+    save(); if(typeof wdhCount === "function") wdhCount(simRun.qs.length);
+    simRun.saved = true; saveSimRun();
+  }
+  const fmt = v => String(v).replace(".", ",");
+  app.innerHTML = `
+    <div class="top"><button class="link" id="back">‹ Simulation</button></div>
+    <div class="qtitle">Klausur-Simulation ${SIM.name} · ${esc(simName(m))}</div>
+    <div class="score" style="color:var(--${noteLv(p)})">Note ${noteOf(p)}</div>
+    <p>${fmt(pts)} von ${max} Punkten (${p} %) · ${used} von ${simMin(m)} Minuten gebraucht</p>
+    ${rows.length > 1 ? `<div class="simtab">${rows.map(r=>`<div class="frow"><span><b>${esc(r.f)}</b><br><span class="small">${fmt(r.pts)} von ${r.max} Punkten</span></span><span class="badge b-${noteLv(r.p)}">${r.p} % · ${noteOf(r.p)}</span></div>`).join("")}</div>` : ""}
+    <div class="rec"><strong>${miss.length ? `${miss.length} ${miss.length === 1 ? "Frage brachte" : "Fragen brachten"} nicht die volle Punktzahl. Was du beantwortet hast, steht jetzt in der Fehlerliste des jeweiligen Tests.` : "Alles richtig. Stark!"}</strong></div>
+    ${miss.length ? `<h2>Lösungen zu deinen Fehlern</h2>${miss.map(x=>{ const q = qById(x.id); const a = simRun.ans[x.id];
+      const yours = q.type === "mc" ? (a == null ? "keine Antwort" : q.o[a]) : q.type === "num" ? (a == null ? "keine Antwort" : a + " " + q.unit) : `${fmt(simScore(x))} von ${qPts(q)} Punkten`;
+      return `<div class="qa"><div class="qq">${esc(q.q)}</div><div class="small">Deine Antwort: ${esc(yours)}</div><div class="aa">${answerHtml(q)}</div><div class="ee">${esc(q.e)}</div></div>`; }).join("")}` : ""}
+    <button class="primary" id="simagain">Neues Modul wählen</button>
+    <button class="secondary" id="simhome">Zu den Tests</button>`;
+  $("#back").onclick = ()=>{ simRun = null; saveSimRun(); simHome(); };
+  $("#simagain").onclick = ()=>{ simRun = null; saveSimRun(); simHome(); };
+  $("#simhome").onclick = ()=>{ simRun = null; saveSimRun(); home(); };
+  window.scrollTo(0,0);
 }
 
 /* ------------------ Start ------------------ */

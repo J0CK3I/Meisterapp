@@ -310,6 +310,7 @@ function home(){
     <p class="small" style="margin:0 0 12px">${area === "mix" ? "Ein Test pro Fach mit allen Fragen, getrennt nach ES1 und Grundkurs &amp; Präsenzphasen. Du kannst jederzeit pausieren und später weitermachen, auch auf einem anderen Gerät. Am Ende Ergebnis kopieren und die Fehler wiederholen" : `<b>${esc(phaseName(area))}</b> · ${esc(PH[area].when)}`} · ${done} von ${list.length} gemacht</p>
     ${typeof hintHtml === "function" ? hintHtml("tests") : ""}
     ${area === "gk" ? EXAMS.map(examBlock).join("") : ""}
+    ${typeof simBlock === "function" && list.some(n=>/^pk1-/.test(n.id)) ? simBlock() : ""}
     <div class="chart">
       ${area === "mix" ? fächer.map(g=>`<p class="small" style="margin:0 0 2px">${esc(g)}</p>${ringsHtml(list.filter(n=>n.grp === g))}`).join("") : ringsHtml(list)}
       <div class="legend"><span style="--c:var(--good)">ab 80 %</span><span style="--c:var(--mid)">60–79 %</span><span style="--c:var(--bad)">unter 60 %</span><span style="--c:var(--ring-open)">offen</span></div>
@@ -341,6 +342,7 @@ function home(){
   $("#allhist").onclick = allHistory;
   app.querySelectorAll("[data-res]").forEach(b=>b.onclick=()=>preResult(getSet(b.dataset.res), store[b.dataset.res]));
   armed($("#reset"), "Wirklich alle Testergebnisse löschen? Nochmal tippen", ()=>{ store = {}; prog = {}; errs = {}; resetAt = Date.now(); save(); home(); });
+  if($("#simgo")) $("#simgo").onclick = ()=>simHome();
   if(typeof bindHints === "function") bindHints();
   window.scrollTo(0,0);
 }
@@ -390,8 +392,11 @@ function saveProg(i){
   save();
 }
 function clearProg(id){ prog[id] = { at: Date.now(), cleared: true }; }
+/* Zusammenhängende Teilaufgaben (Feld g) bleiben beim Mischen zusammen und in ihrer Reihenfolge */
+function qUnits(qs){ const out = [], at = {}; qs.forEach(q=>{ if(q.g && at[q.g] != null) out[at[q.g]].push(q); else { if(q.g) at[q.g] = out.length; out.push([q]); } }); return out; }
+const unitShuffle = qs => shuffle(qUnits(qs)).flat();
 function beginRun(n, mode, ids){
-  const qs = mode === "err" ? ids.map(qById).filter(Boolean) : n.mix ? mixSample(n) : shuffle(n.qs);
+  const qs = mode === "err" ? ids.map(qById).filter(Boolean) : n.mix ? mixSample(n) : unitShuffle(n.qs);
   run = { n, mode, qs, i: 0, score: 0, wrong: [], unknown: [] };
   saveProg(0); question();
 }
@@ -423,7 +428,16 @@ function start(id){
   $("#fresh").onclick = ()=>beginRun(n, "all");
   window.scrollTo(0,0);
 }
-function rightAnswer(q){ return q.type === "mc" ? q.o[q.a] : q.type === "label" ? q.show : q.ans.toLocaleString("de-DE",{maximumFractionDigits:3}) + (q.unit ? " " + q.unit : ""); }
+function rightAnswer(q){ return q.type === "mc" ? q.o[q.a] : q.type === "label" ? q.show : q.type === "open" ? q.kp.join(" · ") : q.ans.toLocaleString("de-DE",{maximumFractionDigits:3}) + (q.unit ? " " + q.unit : ""); }
+/* Antwort als HTML: offene Fragen als Liste der Lösungspunkte */
+function answerHtml(q){ return q.type === "open" ? `<ul class="kplist">${q.kp.map(k=>`<li>${esc(k)}</li>`).join("")}</ul>` : esc(rightAnswer(q)); }
+/* Offene Frage gilt als richtig, wenn mindestens drei Viertel der Lösungspunkte da sind */
+const OPEN_OK = 0.75;
+function numOk(q, value){
+  const raw = String(value).trim().replace(/\s/g,"");
+  const cands = [parseFloat(raw.replace(",", ".")), parseFloat(raw.replace(/\./g,"").replace(",", "."))].filter(x=>!isNaN(x));
+  return cands.length ? cands.some(v=>Math.abs(v - q.ans) <= q.tol) : null;
+}
 function testExport(n, score, total, wrong, mode){
   const lines = [`${mode === "err" ? "Fehlerrunde " : ""}${n.name} (${new Date().toLocaleDateString("de-DE")}): ${score}/${total} richtig (${Math.round(score/total*100)} %)`];
   if(wrong.length){ lines.push("", "Falsch beantwortet:"); wrong.forEach(id=>{ const q = qById(id); if(q) lines.push(`- ${q.type === "label" && FIGS[q.fig] ? `Bild „${FIGS[q.fig].cap}“: ${q.q}` : q.q}\n  Richtig: ${rightAnswer(q)}`); }); }
@@ -488,6 +502,10 @@ function question(){
       <input id="lblin" class="txt" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Name der Struktur" aria-label="Name der markierten Struktur">
       <p class="hint">Deutsch oder lateinisch, kleine Tippfehler sind ok.</p>
       <button class="secondary" id="idk">Lösung zeigen</button>`;
+  } else if(q.type === "open"){
+    body = `<textarea id="opin" class="otxt" placeholder="Deine Antwort in Stichworten, oder auf Papier schreiben" aria-label="Deine Antwort"></textarea>
+      <p class="hint">${q.pts ? `${q.pts} Punkte · ` : ""}Offene Frage wie in der Klausur: erst selbst antworten, dann Lösung aufdecken und abhaken.</p>
+      <div id="kpbox"></div>`;
   } else {
     body = `<label class="num"><input id="numin" inputmode="decimal" autocomplete="off" placeholder="Ergebnis" aria-label="Ergebnis in ${q.unit}"><span class="unit">${esc(q.unit)}</span></label>
       ${q.hint ? `<p class="hint">Tipp: ${esc(q.hint)}</p>` : ""}<p class="hint">Komma als Dezimalzeichen, Tausenderpunkte sind ok. Runde auf 2 Nachkommastellen.</p>
@@ -498,10 +516,10 @@ function question(){
     <div class="bar"><i style="width:${i/qs.length*100}%"></i></div>
     <div class="qtitle">${esc(n.pre ? n.name + " · " + q.f : (run.mode === "err" ? "Fehlerrunde · " : "") + n.name)}</div>
     <p class="q">${esc(q.q)}</p>
-    ${q.type === "num" && typeof hintHtml === "function" ? hintHtml("num") : ""}
+    ${(q.type === "num" || q.type === "open") && typeof hintHtml === "function" ? hintHtml(q.type) : ""}
     ${body}
     <div id="fbx"></div>
-    <button class="primary" id="check" ${q.type==="mc"?"disabled":""}>Antwort prüfen</button>`;
+    <button class="primary" id="check" ${q.type==="mc"?"disabled":""}>${q.type === "open" ? "Lösung zeigen" : "Antwort prüfen"}</button>`;
   if(n.pre) armed($("#back"), "Abbrechen? Nochmal tippen", home);
   else { $("#back").textContent = "‹ Pause"; $("#back").onclick = home; }
   if(typeof bindHints === "function") bindHints();
@@ -510,6 +528,9 @@ function question(){
       app.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-pressed","false"));
       b.setAttribute("aria-pressed","true"); run.pick = +b.dataset.j; $("#check").disabled = false;
     });
+  } else if(q.type === "open"){
+    $("#check").onclick = ()=>{ revealOpen(q); $("#check").textContent = "Bewertung übernehmen"; $("#check").onclick = check; };
+    window.scrollTo(0,0); return;
   } else {
     const inp = $("#numin") || $("#lblin"); inp.focus({preventScroll:true});
     inp.addEventListener("keydown", e=>{ if(e.key==="Enter") check(); });
@@ -518,10 +539,28 @@ function question(){
   $("#check").onclick = check;
   window.scrollTo(0,0);
 }
+/* Lösungspunkte einer offenen Frage zum Abhaken einblenden */
+function kpHtml(q, prefix){
+  return `<p class="small kphead"><b>Lösung</b> · Hake ab, was in deiner Antwort vorkam:</p>
+    <div class="kps">${q.kp.map((k,j)=>`<label class="kp"><input type="checkbox" data-kp="${prefix || ""}${j}"><span>${esc(k)}</span></label>`).join("")}</div>`;
+}
+function revealOpen(q){
+  const box = $("#kpbox"); if(!box) return;
+  box.innerHTML = kpHtml(q);
+  const inp = $("#opin"); if(inp) inp.readOnly = true;
+}
 function check(idk){
   const q = run.qs[run.i];
-  let ok, right, unknown = false;
-  if(q.type === "mc"){
+  let ok, right, unknown = false, openNote = "";
+  if(q.type === "open"){
+    const boxes = [...app.querySelectorAll(".kp input")];
+    const got = boxes.filter(b=>b.checked).length;
+    boxes.forEach(b=>{ b.disabled = true; if(!b.checked) b.closest(".kp").classList.add("miss"); });
+    ok = got / q.kp.length >= OPEN_OK;
+    unknown = !got && !String(($("#opin") || {}).value || "").trim();
+    openNote = `${got} von ${q.kp.length} Lösungspunkten`;
+    right = "";
+  } else if(q.type === "mc"){
     if(run.pick === null) return;
     unknown = run.pick === -1;
     ok = !unknown && run.order[run.pick].k === q.a;
@@ -576,7 +615,8 @@ function check(idk){
   if(typeof wdhCount === "function") wdhCount(1);
   saveProg(run.i + 1);
   const note = (q.type === "label" && run.guessNote) ? `<p style="margin-bottom:6px">${esc(run.guessNote)}</p>` : "";
-  $("#fbx").innerHTML = `<div class="fb ${ok?"ok":"no"}" role="status"><strong>${ok?"Richtig.":(unknown?"Kein Problem. Richtig ist: ":"Nicht ganz. Richtig ist: ")+esc(right)}</strong>${note}<p>${esc(q.e)}</p></div>`;
+  const head = q.type === "open" ? (ok ? `Richtig: ${openNote}.` : `Noch nicht ganz: ${openNote}. Die Frage kommt in deine Fehlerliste.`) : (ok?"Richtig.":(unknown?"Kein Problem. Richtig ist: ":"Nicht ganz. Richtig ist: ")+esc(right));
+  $("#fbx").innerHTML = `<div class="fb ${ok?"ok":"no"}" role="status"><strong>${head}</strong>${note}<p>${esc(q.e)}</p></div>`;
   if(q.type === "label"){ const fig = app.querySelector(".fig"); if(fig && fig.scrollIntoView) fig.scrollIntoView({block:"start", behavior:"smooth"}); }
   const btn = $("#check");
   btn.textContent = run.i < run.qs.length-1 ? "Nächste Frage" : "Ergebnis ansehen";

@@ -14,7 +14,16 @@ const ohnePhase=w.eval("TESTS.filter(n=>!n.mix&&!PH[n.ph]).map(n=>n.id).concat(L
 const ID=process.argv[2];
 if(ID){w.eval(`area=areaOf(getSet(${JSON.stringify(ID)}));home()`);d.querySelector(`.item[data-go="${ID}"]`).click();
  for(let g=0;g<120;g++){if(!d.querySelector(".q"))break;const qq=w.eval("run.qs[run.i]");
-  if(qq.type==="num")d.querySelector("#numin").value=String(qq.ans).replace(".",",");else if(qq.type==="label")d.querySelector("#lblin").value=qq.ans[0];else [...d.querySelectorAll(".opt")].find(b=>b.textContent===qq.o[qq.a]).click();
+  if(qq.type==="open"){d.querySelector("#check").click();d.querySelectorAll(".kp input").forEach(b=>b.checked=true);}else if(qq.type==="num")d.querySelector("#numin").value=String(qq.ans).replace(".",",");else if(qq.type==="label")d.querySelector("#lblin").value=qq.ans[0];else [...d.querySelectorAll(".opt")].find(b=>b.textContent===qq.o[qq.a]).click();
   d.querySelector("#check").click();d.querySelector("#check").click();}
  console.log("Test",ID,"alle richtig beantwortet →",d.querySelector(".score").textContent);}
-console.log("Fehler:",errs.length?errs:"keine");
+// Klausur-Simulation: jedes Modul einmal komplett richtig beantworten → muss 100 % und Note 1,0 ergeben
+const mods=w.eval("SIM.mods.filter(m=>simParts(m).length).map(m=>m.k)");
+for(const k of mods){w.eval(`simRun=null;simStart(${JSON.stringify(k)})`);const n=w.eval("simRun.qs.length");
+ for(let j=0;j<n;j++){w.eval(`simRun.i=${j};simQ()`);const x=w.eval(`(()=>{const q=qById(simRun.qs[${j}].id);return {t:q.type,a:q.a,ans:q.ans}})()`);
+  if(x.t==="mc")d.querySelector(`.opt[data-j="${x.a}"]`).click();else{const inp=d.querySelector("#simin");inp.value=x.t==="num"?String(x.ans).replace(".",","):"Antwort";inp.dispatchEvent(new w.Event("input"));}}
+ w.eval("simGrade()");d.querySelectorAll(".kp input").forEach(b=>{b.checked=true;b.dispatchEvent(new w.Event("change"));});const ev=d.querySelector("#simeval");if(ev)ev.click();
+ const pts=w.eval("simRun.qs.reduce((s,x)=>s+qPts(qById(x.id)),0)"),min=w.eval(`simMin(simMod("${k}"))`);
+ console.log("Simulation",w.eval(`simName(simMod("${k}"))`),"|",n,"Fragen,",pts,"Punkte für",min,"Min →",d.querySelector(".score").textContent);}
+w.eval("simRun=null;saveSimRun();simHome();area='es2';home();stopSimTimer()");
+console.log("Fehler:",errs.length?errs:"keine");w.close();
