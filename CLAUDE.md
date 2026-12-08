@@ -75,7 +75,7 @@ test: testId (optional, zeigt „Test starten“)
 ```
 - Offene Frage (wie in der Klausur, Selbstbewertung durch Abhaken): `{id:"bxp3",type:"open",pts:4,q:"Erkläre …",kp:["Lösungspunkt 1","Lösungspunkt 2"],e:"Merksatz."}`. Ab ¾ der abgehakten Punkte zählt sie als richtig.
 - Optionale Felder: `pts` = Punkte in der Klausur-Simulation (Standard: offen 4, Rechnung 2, Auswahl 1; 1 Punkt ≈ 1 Minute). `g:"name"` = zusammenhängende Teilaufgaben, bleiben beim Mischen zusammen und in Reihenfolge. `alt:["id1"]` bei offenen Fragen = Auswahlfragen mit demselben Inhalt, die in der Simulation nicht zusammen mit ihr drankommen.
-- Klausur-Simulation PK I (Module, Zeiten, Tests) steht in `tools/src/app.js` unter `SIM`. Neue Klausurtage dort ergänzen.
+- Bereich (Tab) „Klausuren“ = Klausur-Simulation PK I: Module, Zeiten und Tests in `tools/src/app.js` unter `SIM` (Feld `pool` = weitere Tests eines Fachs). Feste Probeklausuren: Feld `kl` am Haupttest = 3 Listen von Frage-IDs, Punkte ≈ Minuten. Neue Klausurtage dort ergänzen.
 - `ph`: Schlüssel der Kursphase (Tabelle oben). `gap`: 0–7.
 - Richtige Option immer an Position 0 (`a:0`), die App mischt. Frage-IDs global eindeutig (eigenes Präfix pro Test).
 - 15–40 Fragen pro Test, plausible Ablenker, kurze Erklärung, Zahlen mit Komma im Text.

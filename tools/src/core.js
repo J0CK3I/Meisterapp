@@ -291,7 +291,7 @@ function mixSample(n){
   return shuffle(out);
 }
 function home(){
-  currentView = "home";
+  currentView = "home"; backTo = null;
   setTab("tests");
   const list = TESTS.filter(n=>areaOf(n) === area);
   const groupOf = n => area === "mix" ? n.grp : n.fach;
@@ -342,7 +342,7 @@ function home(){
   $("#allhist").onclick = allHistory;
   app.querySelectorAll("[data-res]").forEach(b=>b.onclick=()=>preResult(getSet(b.dataset.res), store[b.dataset.res]));
   armed($("#reset"), "Wirklich alle Testergebnisse löschen? Nochmal tippen", ()=>{ store = {}; prog = {}; errs = {}; resetAt = Date.now(); save(); home(); });
-  if($("#simgo")) $("#simgo").onclick = ()=>simHome();
+  if($("#simgo")) $("#simgo").onclick = ()=>openTab("klausuren");
   if(typeof bindHints === "function") bindHints();
   window.scrollTo(0,0);
 }
@@ -385,6 +385,9 @@ function copyExport(){
 
 /* ------------------ Quiz ------------------ */
 let run = null;
+/* Wohin „Übersicht“ und „Pause“ führen: Tests-Liste oder Bereich Klausuren */
+let backTo = null;
+const toList = ()=>(backTo || home)();
 const qById = id => { for(const n of TESTS){ const q = n.qs.find(x=>x.id === id); if(q) return q; } return null; };
 function saveProg(i){
   if(!run || run.n.pre) return;
@@ -422,7 +425,7 @@ function start(id){
     ${oe.length ? `<button class="${ap ? "secondary" : "primary"}" id="errs">Nur die Fehler wiederholen (${oe.length})</button>` : ""}
     <button class="secondary" id="fresh">Alle Fragen von vorn</button>
     ${ap ? `<p class="small">„Von vorn“ oder „Fehler wiederholen“ ersetzt den pausierten Durchgang.</p>` : ""}`;
-  $("#back").onclick = home;
+  $("#back").onclick = toList;
   if(ap) $("#resume").onclick = ()=>resumeRun(n);
   if(oe.length) $("#errs").onclick = ()=>beginRun(n, "err", oe);
   $("#fresh").onclick = ()=>beginRun(n, "all");
@@ -521,7 +524,7 @@ function question(){
     <div id="fbx"></div>
     <button class="primary" id="check" ${q.type==="mc"?"disabled":""}>${q.type === "open" ? "Lösung zeigen" : "Antwort prüfen"}</button>`;
   if(n.pre) armed($("#back"), "Abbrechen? Nochmal tippen", home);
-  else { $("#back").textContent = "‹ Pause"; $("#back").onclick = home; }
+  else { $("#back").textContent = "‹ Pause"; $("#back").onclick = toList; }
   if(typeof bindHints === "function") bindHints();
   if(q.type === "mc"){
     app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
@@ -657,7 +660,7 @@ function result(){
     ${mode === "err" ? "" : historyHtml(store[n.id])}
     <button class="${wrong.length ? "secondary" : "primary"}" id="again">Alle Fragen von vorn</button>
     <button class="secondary" id="home">Zur Übersicht</button>`;
-  $("#back").onclick = home; $("#home").onclick = home; $("#again").onclick = ()=>beginRun(n, "all");
+  $("#back").onclick = toList; $("#home").onclick = toList; $("#again").onclick = ()=>beginRun(n, "all");
   if(typeof bindWdhTip === "function") bindWdhTip();
   if(typeof bindHints === "function") bindHints();
   if(wrong.length){

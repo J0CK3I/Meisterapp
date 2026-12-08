@@ -2,13 +2,13 @@
    Meister-Lernapp: App-Rahmen, Lernen, Karteikarten
    (Tests = core.js, Fragen = bank.js, Lernbegleiter = lernen.js)
 =================================================================== */
-const TABS = ["lernen","tests","karten"];
+const TABS = ["lernen","tests","klausuren","karten"];
 function setTab(t){
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", b.dataset.tab === t ? "page" : "false"));
-  app.className = t === "tests" ? "wrap" : "wrap wide";
+  app.className = t === "tests" || t === "klausuren" ? "wrap" : "wrap wide";
   if(location.hash !== "#" + t){ try{ history.replaceState(null, "", "#" + t); }catch(e){} }
 }
-function openTab(t){ if(t === "tests") home(); else if(t === "karten") kartenHome(); else lernenHome(); }
+function openTab(t){ if(t === "tests") home(); else if(t === "klausuren") simHome(); else if(t === "karten") kartenHome(); else lernenHome(); }
 function route(){ const h = (location.hash || "").slice(1); openTab(TABS.includes(h) ? h : "lernen"); }
 window.addEventListener("hashchange", route);
 document.querySelectorAll(".tab").forEach(b=>b.onclick = ()=>openTab(b.dataset.tab));
@@ -539,7 +539,7 @@ function updateInstall(){
 
 /* Tests aus dem Lernen-Bereich öffnen: Reiter mitziehen */
 const startTest = start;
-start = function(id){ setTab("tests"); startTest(id); };
+start = function(id){ setTab(backTo ? "klausuren" : "tests"); startTest(id); };
 
 /* ------------------ Tipps im richtigen Moment (statt langer Anleitung vorab) ------------------ */
 const HINT_KEY = "ml-hints";
@@ -681,10 +681,11 @@ function tourSteps(){
     : "Dein Fortschritt wird in deinem Claude-Konto gespeichert.";
   return [
     { t: "Willkommen in der Meister-Lernapp", h: `
-      <p>Die App hat drei Bereiche. Du wechselst ${where} zwischen ihnen:</p>
+      <p>Die App hat vier Bereiche. Du wechselst ${where} zwischen ihnen:</p>
       <div class="areas">
         <div class="area">${tabIcon("lernen")}<div><b>Lernen</b><br>Lernbegleiter und Lernzettel lesen, Stichwörter suchen.</div></div>
         <div class="area">${tabIcon("tests")}<div><b>Tests</b><br>Wissen prüfen, mit Erklärung zu jeder Frage.</div></div>
+        <div class="area">${tabIcon("klausuren")}<div><b>Klausuren</b><br>Probeklausuren mit Zeit und Note, wie am Klausurtag.</div></div>
         <div class="area">${tabIcon("karten")}<div><b>Karteikarten</b><br>Jeden Tag kurz wiederholen. Die App plant, wann eine Karte wiederkommt.</div></div>
       </div>
       <p class="small">Die Anleitung dauert etwa eine Minute.</p>` },
@@ -699,7 +700,7 @@ function tourSteps(){
     { t: "Tests: nach Zeitplan sortiert", h: `
       <ul>
         <li><b>Grundkurs, ES1, P1:</b> die Tests zum Stoff der jeweiligen Phase.</li>
-        <li><b>ES2 · PK I:</b> das Klausurtraining für die Präsenzklausur I am 01.03.2027.</li>
+        <li><b>ES2 · PK I:</b> das Klausurtraining für die Präsenzklausur I am 01.03.2027. Probeklausuren mit Zeit findest du im Bereich <b>Klausuren</b>.</li>
         <li><b>Fachtests:</b> alle Fragen eines Fachs gemischt, gut zum Abschluss eines Fachs.</li>
       </ul>
       <div class="tip"><b>Rechenaufgaben:</b> Erst auf Papier rechnen, dann die Zahl eintippen. Komma oder Punkt ist egal, kleine Rundungsunterschiede zählen als richtig.</div>
@@ -878,25 +879,28 @@ function simBlock(){
   const last = simHist[0];
   const run = simRun && simMod(simRun.mod);
   return `<section class="simbox">
-    <h2 style="margin-top:0">Klausur-Simulation ${SIM.name}</h2>
-    <p class="small" style="margin:0">Ein Modul wie am Klausurtag: mit Zeitlimit, ohne Lösungen zwischendurch, am Ende Punkte und Note nach Notenschlüssel.</p>
+    <h2 style="margin-top:0">Probeklausuren ${SIM.name}</h2>
+    <p class="small" style="margin:0">Die Probeklausuren mit Zeit und Note haben jetzt einen eigenen Bereich: <b>Klausuren</b>.</p>
     ${run ? `<p class="small" style="margin:8px 0 0"><b>Läuft:</b> ${esc(simName(run))} · ${varName(simRun.v)} · ${simFin() ? "fertig, noch nicht ausgewertet" : `noch ${mmss(simLeft())} Min`}</p>` : last ? `<p class="small" style="margin:8px 0 0">Zuletzt: ${esc(last.name)} · ${last.p} % · Note ${last.note}</p>` : ""}
-    <button class="primary" id="simgo">${run ? "Simulation fortsetzen" : "Simulation öffnen"}</button></section>`;
+    <button class="primary" id="simgo">${run ? "Simulation fortsetzen" : "Zu den Klausuren"}</button></section>`;
 }
+function pkDays(){ const d = Math.round((new Date(2027, 2, 1).getTime() - dayStart(Date.now())) / DAY); return d > 1 ? `noch ${d} Tage` : d === 1 ? "morgen" : d === 0 ? "heute" : "vorbei"; }
 function simHome(){
-  currentView = "simhome"; setTab("tests"); stopSimTimer(); simClean();
+  currentView = "simhome"; setTab("klausuren"); stopSimTimer(); simClean();
   const run = simRun && simMod(simRun.mod);
   const lastOf = k => simHist.find(h=>h.mod === k);
   app.innerHTML = `
-    <div class="top"><button class="link" id="back">‹ Tests</button></div>
-    <h1>Klausur-Simulation ${SIM.name}</h1>
-    <p class="lead">${SIM.date}. Wähl ein Modul oder ein Fach und schreib es wie in der Klausur. Pro Fach gibt es 3 feste Probeklausuren, „Gemischt“ stellt die Fragen jedes Mal neu zusammen.</p>
-    <ol class="simrules">
+    <h1>Klausuren</h1>
+    <div class="pkcard"><b>${SIM.name} · ${SIM.date}</b><span class="small">${pkDays()} · erster Tag von P2 · 10 Fächer in 6 Modulen</span>
+      <button class="link" id="pkinfo" type="button">Ablauf, Zeiten und Noten ›</button></div>
+    <p class="lead">Probeklausuren mit Zeit und Note: pro Fach 3 feste Klausuren, „Gemischt“ stellt die Fragen jedes Mal neu zusammen.</p>
+    <details class="rules" style="margin:0 0 6px"><summary>So funktionieren die Probeklausuren</summary><ol class="simrules" style="margin-top:8px">
       <li>Die Zeit läuft ab dem Start, auch wenn du die App kurz verlässt.</li>
       <li>Du kannst zwischen den Fragen springen. Lösungen gibt es erst nach der Abgabe.</li>
       <li>Offene Fragen schreibst du in Stichworten, am besten parallel auf Papier. Nach der Abgabe hakst du ehrlich ab, was du hattest.</li>
       <li>Die Note entspricht dem Notenschlüssel: 50 % = 4,0, ab 96 % = 1,0.</li>
-    </ol>
+      <li>Was du falsch hattest, landet in der Fehlerliste des Klausurtrainings.</li>
+    </ol></details>
     ${run ? `<div class="simrun"><b>Läuft gerade:</b> ${esc(simName(run))} · ${varName(simRun.v)}<br><span class="small">${simFin() ? "Abgegeben oder Zeit abgelaufen, noch nicht ausgewertet." : `Restzeit ${mmss(simLeft())} Min · ${Object.keys(simRun.ans).length} von ${simRun.qs.length} beantwortet`}</span>
       <button class="primary" id="simcont">${simFin() ? "Jetzt auswerten" : "Weiterschreiben"}</button>
       <button class="secondary" id="simdrop">Simulation verwerfen</button></div>` : ""}
@@ -905,8 +909,13 @@ function simHome(){
     <h2>Einzelne Fächer</h2>
     <p class="small" style="margin-top:0">Ein Fach allein, mit der Zeit, die es am Klausurtag ungefähr hat.</p>
     ${SIM.mods.flatMap(m=>m.parts).filter(p=>getSet(p.test)).map(p=>simCard(simMod("f:" + p.test), p.f, "")).join("")}
-    ${simHist.length ? `<h2>Bisherige Simulationen</h2><div class="simhist">${simHist.slice(0, 8).map(h=>`<div class="frow"><span><b>${esc(h.name)}</b><br><span class="small">${fmtDate(h.at)} · ${h.pts} von ${h.max} Punkten · ${h.used} Min</span></span><span class="badge b-${noteLv(h.p)}">${h.p} % · ${h.note}</span></div>`).join("")}</div>` : ""}`;
-  $("#back").onclick = home;
+    <h2>Klausurtraining nach Fach</h2>
+    <p class="small" style="margin-top:0">Ohne Zeitdruck üben, mit Lösung nach jeder Frage.</p>
+    ${TESTS.filter(n=>!n.mix && /^pk1-/.test(n.id)).map(n=>{ const r = store[n.id], oe = openErrs(n.id).length;
+      return `<button class="item" data-kt="${n.id}"><span class="t"><span class="name">${esc(n.name.replace(/^Klausurtraining PK I: /, ""))}</span><span class="meta">${n.qs.length} Fragen${oe ? ` · ${oe} Fehler offen` : ""}</span></span>${r ? `<span class="badge b-${level(pct(r))}">${pct(r)} %</span>` : `<span class="badge b-open">offen</span>`}</button>`; }).join("")}
+    ${simHist.length ? `<h2>Bisherige Probeklausuren</h2><div class="simhist">${simHist.slice(0, 8).map(h=>`<div class="frow"><span><b>${esc(h.name)}</b><br><span class="small">${fmtDate(h.at)} · ${h.pts} von ${h.max} Punkten · ${h.used} Min</span></span><span class="badge b-${noteLv(h.p)}">${h.p} % · ${h.note}</span></div>`).join("")}</div>` : ""}`;
+  $("#pkinfo").onclick = ()=>chapterView("lb-pk1-ueberblick");
+  app.querySelectorAll("[data-kt]").forEach(b=>b.onclick = ()=>{ backTo = simHome; start(b.dataset.kt); });
   app.querySelectorAll("[data-sim]").forEach(b=>b.onclick = ()=>simStart(b.dataset.sim, +b.dataset.v));
   if(run){ $("#simcont").onclick = ()=>simFin() ? simGrade(!simRun.done) : simQ(); armed($("#simdrop"), "Wirklich verwerfen? Nochmal tippen", ()=>{ simRun = null; saveSimRun(); simHome(); }); }
   window.scrollTo(0,0);
@@ -937,7 +946,7 @@ function simTick(){
 function simQ(){
   if(!simRun) return simHome();
   if(simFin()) return simGrade(!simRun.done);
-  currentView = "sim"; setTab("tests");
+  currentView = "sim"; setTab("klausuren");
   const m = simMod(simRun.mod), parts = simParts(m), x = simRun.qs[simRun.i], q = qById(x.id), a = simRun.ans[x.id];
   let body;
   if(q.type === "mc") body = `<div class="opts" role="group" aria-label="Antwortmöglichkeiten">${simRun.ord[x.id].map(j=>`<button class="opt" data-j="${j}" aria-pressed="${a === j}">${esc(q.o[j])}</button>`).join("")}</div>`;
@@ -974,7 +983,7 @@ function simGrade(timeUp){
   if(!simRun.done){ simRun.done = Math.min(Date.now(), simRun.end); saveSimRun(); }
   const open = simRun.qs.map((x, j)=>({ x, j, q: qById(x.id) })).filter(o=>o.q.type === "open");
   if(!open.length) return simResult();
-  currentView = "simgrade"; setTab("tests");
+  currentView = "simgrade"; setTab("klausuren");
   app.innerHTML = `
     <div class="top"><span class="count">${timeUp ? "Die Zeit ist um." : "Abgegeben."}</span></div>
     <h1>Offene Fragen bewerten</h1>
@@ -996,7 +1005,7 @@ function simScore(x){
 function simResult(){
   stopSimTimer();
   if(!simRun) return simHome();
-  currentView = "simresult"; setTab("tests");
+  currentView = "simresult"; setTab("klausuren");
   const m = simMod(simRun.mod), parts = simParts(m);
   const rows = parts.map((p, pi)=>{ const xs = simRun.qs.filter(x=>x.pi === pi); const pts = xs.reduce((s,x)=>s + simScore(x), 0), max = xs.reduce((s,x)=>s + qPts(qById(x.id)), 0); return { f: p.f, test: p.test, pts, max, p: max ? Math.round(pts / max * 100) : 0 }; });
   const pts = rows.reduce((s,r)=>s + r.pts, 0), max = rows.reduce((s,r)=>s + r.max, 0), p = max ? Math.round(pts / max * 100) : 0;
@@ -1011,7 +1020,7 @@ function simResult(){
   }
   const fmt = v => String(v).replace(".", ",");
   app.innerHTML = `
-    <div class="top"><button class="link" id="back">‹ Simulation</button></div>
+    <div class="top"><button class="link" id="back">‹ Klausuren</button></div>
     <div class="qtitle">Klausur-Simulation ${SIM.name} · ${esc(simName(m))} · ${varName(simRun.v)}</div>
     <div class="score" style="color:var(--${noteLv(p)})">Note ${noteOf(p)}</div>
     <p>${fmt(pts)} von ${max} Punkten (${p} %) · ${used} von ${simMin(m)} Minuten gebraucht</p>
@@ -1020,11 +1029,9 @@ function simResult(){
     ${miss.length ? `<h2>Lösungen zu deinen Fehlern</h2>${miss.map(x=>{ const q = qById(x.id); const a = simRun.ans[x.id];
       const yours = q.type === "mc" ? (a == null ? "keine Antwort" : q.o[a]) : q.type === "num" ? (a == null ? "keine Antwort" : a + " " + q.unit) : `${fmt(simScore(x))} von ${qPts(q)} Punkten`;
       return `<div class="qa"><div class="qq">${esc(q.q)}</div><div class="small">Deine Antwort: ${esc(yours)}</div><div class="aa">${answerHtml(q)}</div><div class="ee">${esc(q.e)}</div></div>`; }).join("")}` : ""}
-    <button class="primary" id="simagain">Neues Modul wählen</button>
-    <button class="secondary" id="simhome">Zu den Tests</button>`;
+    <button class="primary" id="simagain">Nächste Probeklausur wählen</button>`;
   $("#back").onclick = ()=>{ simRun = null; saveSimRun(); simHome(); };
   $("#simagain").onclick = ()=>{ simRun = null; saveSimRun(); simHome(); };
-  $("#simhome").onclick = ()=>{ simRun = null; saveSimRun(); home(); };
   window.scrollTo(0,0);
 }
 
