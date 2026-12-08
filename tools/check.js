@@ -17,13 +17,15 @@ if(ID){w.eval(`area=areaOf(getSet(${JSON.stringify(ID)}));home()`);d.querySelect
   if(qq.type==="open"){d.querySelector("#check").click();d.querySelectorAll(".kp input").forEach(b=>b.checked=true);}else if(qq.type==="num")d.querySelector("#numin").value=String(qq.ans).replace(".",",");else if(qq.type==="label")d.querySelector("#lblin").value=qq.ans[0];else [...d.querySelectorAll(".opt")].find(b=>b.textContent===qq.o[qq.a]).click();
   d.querySelector("#check").click();d.querySelector("#check").click();}
  console.log("Test",ID,"alle richtig beantwortet →",d.querySelector(".score").textContent);}
-// Klausur-Simulation: jedes Modul einmal komplett richtig beantworten → muss 100 % und Note 1,0 ergeben
-const mods=w.eval("SIM.mods.filter(m=>simParts(m).length).map(m=>m.k)");
-for(const k of mods){w.eval(`simRun=null;simStart(${JSON.stringify(k)})`);const n=w.eval("simRun.qs.length");
+// Klausur-Simulation: jedes Modul (gemischt und Klausur 1–3) komplett richtig beantworten → muss Note 1,0 ergeben
+const kl=w.eval(`SIM.mods.flatMap(m=>m.parts).filter(p=>getSet(p.test)).map(p=>{const n=getSet(p.test);return {f:p.f,min:p.min,kl:(n.kl||[]).map(l=>({n:l.length,miss:l.filter(id=>!qById(id)),dup:l.length-new Set(l).size,pts:l.map(qById).filter(Boolean).reduce((s,q)=>s+qPts(q),0)}))}})`);
+kl.forEach(k=>console.log("Probeklausuren",k.f,`(${k.min} Min):`,k.kl.length?k.kl.map((x,i)=>`K${i+1} ${x.n} Fr./${x.pts} P${x.miss.length?" FEHLT "+x.miss:""}${x.dup?" DOPPELT":""}`).join(" · "):"keine"));
+const mods=w.eval("SIM.mods.filter(m=>simParts(m).length).map(m=>[m.k,klCount(m)]).concat(SIM.mods.flatMap(m=>m.parts).filter(p=>getSet(p.test)&&(getSet(p.test).kl||[]).length).map(p=>['f:'+p.test,getSet(p.test).kl.length]))");
+for(const [k,nk] of mods)for(let v=0;v<=nk;v++){w.eval(`simRun=null;simStart(${JSON.stringify(k)},${v})`);const n=w.eval("simRun.qs.length");
  for(let j=0;j<n;j++){w.eval(`simRun.i=${j};simQ()`);const x=w.eval(`(()=>{const q=qById(simRun.qs[${j}].id);return {t:q.type,a:q.a,ans:q.ans}})()`);
   if(x.t==="mc")d.querySelector(`.opt[data-j="${x.a}"]`).click();else{const inp=d.querySelector("#simin");inp.value=x.t==="num"?String(x.ans).replace(".",","):"Antwort";inp.dispatchEvent(new w.Event("input"));}}
  w.eval("simGrade()");d.querySelectorAll(".kp input").forEach(b=>{b.checked=true;b.dispatchEvent(new w.Event("change"));});const ev=d.querySelector("#simeval");if(ev)ev.click();
  const pts=w.eval("simRun.qs.reduce((s,x)=>s+qPts(qById(x.id)),0)"),min=w.eval(`simMin(simMod("${k}"))`);
- console.log("Simulation",w.eval(`simName(simMod("${k}"))`),"|",n,"Fragen,",pts,"Punkte für",min,"Min →",d.querySelector(".score").textContent);}
+ console.log("Simulation",w.eval(`simName(simMod("${k}"))`),"·",v?"Klausur "+v:"gemischt","|",n,"Fragen,",pts,"Punkte für",min,"Min →",d.querySelector(".score").textContent);}
 w.eval("simRun=null;saveSimRun();simHome();area='es2';home();stopSimTimer()");
 console.log("Fehler:",errs.length?errs:"keine");w.close();

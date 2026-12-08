@@ -1541,11 +1541,19 @@ const noteLv = p => p >= 77 ? "good" : p >= 50 ? "mid" : "bad";
 const SIM = { name: "PK I", date: "Mo 01.03.2027", mods: [
   { k: "m1", t: "8:00–9:00", min: 60, parts: [{ f: "Kontaktlinsenlehre", test: "pk1-kl", min: 60 }] },
   { k: "m4", t: "9:15–9:55", min: 40, parts: [{ f: "Allgemeine Optik & Instrumente", test: "pk1-ao", min: 40 }] },
-  { k: "m3", t: "10:15–11:30", min: 75, parts: [{ f: "Werkstoffkunde", test: "pk1-wk", min: 25 }, { f: "Brillenanpassung", test: "pk1-ba", min: 25 }, { f: "Brillenlehre", test: "pk1-bl", min: 25 }] },
+  { k: "m3", t: "10:15–11:30", min: 75, parts: [{ f: "Werkstoffkunde", test: "pk1-wk", min: 25 }, { f: "Brillenanpassung", test: "pk1-ba", min: 25, pool: ["pk1-ba", "pk1-ba2"] }, { f: "Brillenlehre", test: "pk1-bl", min: 25, pool: ["pk1-bl", "pk1-bl2"] }] },
   { k: "m6", t: "12:45–13:30", min: 45, parts: [{ f: "BWL", test: "pk1-bwl", min: 45 }] },
   { k: "m5", t: "13:45–14:25", min: 40, parts: [{ f: "Biomedizin", test: "pk1-bm", min: 20 }, { f: "Physiologische Optik", test: "pk1-po", min: 20 }] },
-  { k: "m2", t: "14:40–15:40", min: 60, parts: [{ f: "Augenglasbestimmung", test: "pk1-agb", min: 30 }, { f: "Mathematik", test: "pk1-ma", min: 30 }] } ] };
-const simMod = k => SIM.mods.find(m=>m.k === k);
+  { k: "m2", t: "14:40–15:40", min: 60, parts: [{ f: "Augenglasbestimmung", test: "pk1-agb", min: 30, pool: ["pk1-agb", "pk1-agb2"] }, { f: "Mathematik", test: "pk1-ma", min: 30 }] } ] };
+/* Modul-Schlüssel "m1" … oder "f:<Test-ID>" für ein einzelnes Fach mit seiner Zeit */
+const simMod = k => {
+  if(String(k).startsWith("f:")){ const t = k.slice(2); for(const m of SIM.mods){ const p = m.parts.find(x=>x.test === t); if(p) return { k, t: "Einzelfach", min: p.min, parts: [p] }; } return null; }
+  return SIM.mods.find(m=>m.k === k);
+};
+/* Feste Probeklausuren: Feld kl am Test = 3 Listen von Frage-IDs, jede passt in die Zeit des Fachs */
+const klOf = (test, v) => { const n = getSet(test); return n && v && n.kl && n.kl[v - 1] ? n.kl[v - 1].map(qById).filter(Boolean) : null; };
+const klCount = m => Math.min(...simParts(m).map(p=>(getSet(p.test).kl || []).length));
+const varName = v => v ? `Klausur ${v}` : "gemischt";
 const simParts = m => m.parts.filter(p=>getSet(p.test));
 const simMin = m => simParts(m).reduce((s,p)=>s + p.min, 0);
 const simName = m => simParts(m).map(p=>p.f).join(" · ");
@@ -1560,8 +1568,12 @@ const simLeft = ()=>simRun ? Math.max(0, simRun.end - Date.now()) : 0;
 const mmss = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 /* Fragen für ein Fach auswählen: Teilaufgaben (Feld g) bleiben zusammen. Zuerst offene und Rechenaufgaben bis ca. ¾ der Zeit,
    dann Auswahlfragen, Rest wieder auffüllen (höchstens 10 % über der Zeit). Am Ende in der Reihenfolge des Tests. */
-function simPick(test, budget){
-  const all = getSet(test).qs.filter(q=>["mc","num","open"].includes(q.type));
+/* Test, zu dem eine Frage gehört (für Fehlerlisten) */
+const testOf = id => { const n = TESTS.find(x=>!x.mix && x.qs.some(q=>q.id === id)); return n ? n.id : null; };
+/* Fragenpool eines Fachs: der Haupttest und ggf. weitere Tests (Feld pool) */
+const simPool = p => (p.pool || [p.test]).map(getSet).filter(Boolean).flatMap(n=>n.qs);
+function simPick(part, budget){
+  const all = simPool(part).filter(q=>["mc","num","open"].includes(q.type));
   const units = shuffle(qUnits(all)), pts = u => u.reduce((s,q)=>s + qPts(q), 0), big = u => u.some(q=>q.type !== "mc");
   /* Eine offene Frage und die Auswahlfragen zum selben Inhalt (Feld alt) kommen nicht zusammen dran */
   const twin = {}; all.forEach(q=>(q.alt || []).forEach(id=>{ (twin[q.id] = twin[q.id] || []).push(id); (twin[id] = twin[id] || []).push(q.id); }));
@@ -1581,7 +1593,7 @@ function simBlock(){
   return `<section class="simbox">
     <h2 style="margin-top:0">Klausur-Simulation ${SIM.name}</h2>
     <p class="small" style="margin:0">Ein Modul wie am Klausurtag: mit Zeitlimit, ohne Lösungen zwischendurch, am Ende Punkte und Note nach Notenschlüssel.</p>
-    ${run ? `<p class="small" style="margin:8px 0 0"><b>Läuft:</b> ${esc(simName(run))} · ${simFin() ? "fertig, noch nicht ausgewertet" : `noch ${mmss(simLeft())} Min`}</p>` : last ? `<p class="small" style="margin:8px 0 0">Zuletzt: ${esc(last.name)} · ${last.p} % · Note ${last.note}</p>` : ""}
+    ${run ? `<p class="small" style="margin:8px 0 0"><b>Läuft:</b> ${esc(simName(run))} · ${varName(simRun.v)} · ${simFin() ? "fertig, noch nicht ausgewertet" : `noch ${mmss(simLeft())} Min`}</p>` : last ? `<p class="small" style="margin:8px 0 0">Zuletzt: ${esc(last.name)} · ${last.p} % · Note ${last.note}</p>` : ""}
     <button class="primary" id="simgo">${run ? "Simulation fortsetzen" : "Simulation öffnen"}</button></section>`;
 }
 function simHome(){
@@ -1591,38 +1603,41 @@ function simHome(){
   app.innerHTML = `
     <div class="top"><button class="link" id="back">‹ Tests</button></div>
     <h1>Klausur-Simulation ${SIM.name}</h1>
-    <p class="lead">${SIM.date}. Wähl ein Modul und schreib es wie in der Klausur.</p>
+    <p class="lead">${SIM.date}. Wähl ein Modul oder ein Fach und schreib es wie in der Klausur. Pro Fach gibt es 3 feste Probeklausuren, „Gemischt“ stellt die Fragen jedes Mal neu zusammen.</p>
     <ol class="simrules">
       <li>Die Zeit läuft ab dem Start, auch wenn du die App kurz verlässt.</li>
       <li>Du kannst zwischen den Fragen springen. Lösungen gibt es erst nach der Abgabe.</li>
       <li>Offene Fragen schreibst du in Stichworten, am besten parallel auf Papier. Nach der Abgabe hakst du ehrlich ab, was du hattest.</li>
       <li>Die Note entspricht dem Notenschlüssel: 50 % = 4,0, ab 96 % = 1,0.</li>
     </ol>
-    ${run ? `<div class="simrun"><b>Läuft gerade:</b> ${esc(simName(run))}<br><span class="small">${simFin() ? "Abgegeben oder Zeit abgelaufen, noch nicht ausgewertet." : `Restzeit ${mmss(simLeft())} Min · ${Object.keys(simRun.ans).length} von ${simRun.qs.length} beantwortet`}</span>
+    ${run ? `<div class="simrun"><b>Läuft gerade:</b> ${esc(simName(run))} · ${varName(simRun.v)}<br><span class="small">${simFin() ? "Abgegeben oder Zeit abgelaufen, noch nicht ausgewertet." : `Restzeit ${mmss(simLeft())} Min · ${Object.keys(simRun.ans).length} von ${simRun.qs.length} beantwortet`}</span>
       <button class="primary" id="simcont">${simFin() ? "Jetzt auswerten" : "Weiterschreiben"}</button>
       <button class="secondary" id="simdrop">Simulation verwerfen</button></div>` : ""}
     <h2>Module am Klausurtag</h2>
-    ${SIM.mods.map(m=>{
-      const parts = simParts(m), h = lastOf(m.k);
-      if(!parts.length) return "";
-      const missing = m.parts.filter(p=>!getSet(p.test)).map(p=>p.f);
-      return `<button class="item" data-sim="${m.k}" ${run ? "disabled" : ""}><span class="t"><span class="name">${esc(m.t)} · ${esc(simName(m))}</span>
-        <span class="meta">${simMin(m)} Min${parts.length > 1 ? " · " + parts.map(p=>`${esc(p.f)} ${p.min}`).join(" · ") : ""}${missing.length ? ` · ohne ${esc(missing.join(", "))}` : ""}${h ? ` · zuletzt ${h.p} %` : ""}</span></span>
-        ${h ? `<span class="badge b-${noteLv(h.p)}">${h.note}</span>` : `<span class="badge b-open">offen</span>`}</button>`;
-    }).join("")}
+    ${SIM.mods.map(m=>simCard(m, m.t + " · " + simName(m), simParts(m).length > 1 ? simParts(m).map(p=>`${p.f} ${p.min}`).join(" · ") : "")).join("")}
+    <h2>Einzelne Fächer</h2>
+    <p class="small" style="margin-top:0">Ein Fach allein, mit der Zeit, die es am Klausurtag ungefähr hat.</p>
+    ${SIM.mods.flatMap(m=>m.parts).filter(p=>getSet(p.test)).map(p=>simCard(simMod("f:" + p.test), p.f, "")).join("")}
     ${simHist.length ? `<h2>Bisherige Simulationen</h2><div class="simhist">${simHist.slice(0, 8).map(h=>`<div class="frow"><span><b>${esc(h.name)}</b><br><span class="small">${fmtDate(h.at)} · ${h.pts} von ${h.max} Punkten · ${h.used} Min</span></span><span class="badge b-${noteLv(h.p)}">${h.p} % · ${h.note}</span></div>`).join("")}</div>` : ""}`;
   $("#back").onclick = home;
-  app.querySelectorAll("[data-sim]").forEach(b=>b.onclick = ()=>simStart(b.dataset.sim));
+  app.querySelectorAll("[data-sim]").forEach(b=>b.onclick = ()=>simStart(b.dataset.sim, +b.dataset.v));
   if(run){ $("#simcont").onclick = ()=>simFin() ? simGrade(!simRun.done) : simQ(); armed($("#simdrop"), "Wirklich verwerfen? Nochmal tippen", ()=>{ simRun = null; saveSimRun(); simHome(); }); }
   window.scrollTo(0,0);
 }
-function simStart(k){
+function simCard(m, title, sub){
+  if(!m || !simParts(m).length) return "";
+  const n = klCount(m), busy = !!simRun, last = v => simHist.find(h=>h.mod === m.k && (h.v || 0) === v);
+  const chip = v => { const h = last(v); return `<button data-sim="${m.k}" data-v="${v}" ${busy || (v && v > n) ? "disabled" : ""}>${v ? `Klausur ${v}` : "Gemischt"}${h ? ` <span class="n">· ${h.note}</span>` : ""}</button>`; };
+  return `<div class="simmod"><b>${esc(title)}</b><span class="small">${simMin(m)} Min${sub ? " · " + esc(sub) : ""}</span>
+    <div class="chipsel">${[1,2,3].map(chip).join("")}${chip(0)}</div></div>`;
+}
+function simStart(k, v){
   const m = simMod(k); if(!m) return;
   const qs = [];
-  simParts(m).forEach((p, pi)=>simPick(p.test, p.min).forEach(q=>qs.push({ id: q.id, t: p.test, pi })));
+  simParts(m).forEach((p, pi)=>(klOf(p.test, v) || simPick(p, p.min)).forEach(q=>qs.push({ id: q.id, t: testOf(q.id) || p.test, pi })));
   const ord = {};
   qs.forEach(x=>{ const q = qById(x.id); if(q.type === "mc") ord[x.id] = shuffle(q.o.map((_, j)=>j)); });
-  simRun = { mod: k, qs, ord, ans: {}, kp: {}, i: 0, start: Date.now(), end: Date.now() + simMin(m) * 60000 };
+  simRun = { mod: k, v: v || 0, qs, ord, ans: {}, kp: {}, i: 0, start: Date.now(), end: Date.now() + simMin(m) * 60000 };
   saveSimRun(); simQ();
 }
 function stopSimTimer(){ if(simTimer){ clearInterval(simTimer); simTimer = null; } }
@@ -1701,7 +1716,7 @@ function simResult(){
   const used = Math.max(1, Math.round(((simRun.done || Date.now()) - simRun.start) / 60000));
   const miss = simRun.qs.filter(x=>simScore(x) < qPts(qById(x.id)));
   if(!simRun.saved){
-    simHist.unshift({ at: Date.now(), mod: m.k, name: simName(m), pts, max, p, note: noteOf(p), used, parts: rows.map(r=>({ f: r.f, pts: r.pts, max: r.max })) });
+    simHist.unshift({ at: Date.now(), mod: m.k, v: simRun.v || 0, name: simName(m) + " · " + varName(simRun.v), pts, max, p, note: noteOf(p), used, parts: rows.map(r=>({ f: r.f, pts: r.pts, max: r.max })) });
     saveSimHist();
     miss.filter(x=>simRun.ans[x.id] != null || (simRun.kp[x.id] || []).length).forEach(x=>{ const e = errs[x.t] && errs[x.t].ids ? errs[x.t] : { ids: [] }; if(!e.ids.includes(x.id)) e.ids.push(x.id); e.at = Date.now(); errs[x.t] = e; });
     save(); if(typeof wdhCount === "function") wdhCount(simRun.qs.length);
@@ -1710,7 +1725,7 @@ function simResult(){
   const fmt = v => String(v).replace(".", ",");
   app.innerHTML = `
     <div class="top"><button class="link" id="back">‹ Simulation</button></div>
-    <div class="qtitle">Klausur-Simulation ${SIM.name} · ${esc(simName(m))}</div>
+    <div class="qtitle">Klausur-Simulation ${SIM.name} · ${esc(simName(m))} · ${varName(simRun.v)}</div>
     <div class="score" style="color:var(--${noteLv(p)})">Note ${noteOf(p)}</div>
     <p>${fmt(pts)} von ${max} Punkten (${p} %) · ${used} von ${simMin(m)} Minuten gebraucht</p>
     ${rows.length > 1 ? `<div class="simtab">${rows.map(r=>`<div class="frow"><span><b>${esc(r.f)}</b><br><span class="small">${fmt(r.pts)} von ${r.max} Punkten</span></span><span class="badge b-${noteLv(r.p)}">${r.p} % · ${noteOf(r.p)}</span></div>`).join("")}</div>` : ""}
