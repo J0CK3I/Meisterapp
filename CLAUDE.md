@@ -44,7 +44,7 @@ Zuordnung: Stoff kommt in die Phase, in der er im Kurs dran ist bzw. gelernt wer
 1. `pip install cryptography` (falls nötig), `npm i jsdom`
 2. `python3 tools/build.py decrypt` → `work/bank.js`, `work/lernen.json`
 3. Inhalte ergänzen (siehe Formate), danach `python3 tools/build.py build`
-4. `node tools/check.js` und für jeden neuen Test `node tools/check.js <testId>` → muss 100 %, „ohne gültige Phase: keine“ und „Fehler: keine“ zeigen
+4. `node tools/check.js` und für jeden neuen Test `node tools/check.js <testId>` → muss 100 %, „ohne gültige Phase: keine“, „Antwortlänge auffällig: keine“, „Richtig/Falsch-Anteil auffällig: keine“ und „Fehler: keine“ zeigen
 5. `tools/processed.json` ergänzen, committen, auf `main` pushen. GitHub Pages veröffentlicht in 1–2 Minuten, die App lädt Updates beim nächsten Öffnen.
 
 ## Formate
@@ -78,6 +78,7 @@ test: testId (optional, zeigt „Test starten“)
 - Optionale Felder: `pts` = Punkte in der Klausur-Simulation (Standard: offen 4, Rechnung 2, Auswahl 1; 1 Punkt ≈ 1 Minute). `g:"name"` = zusammenhängende Teilaufgaben, bleiben beim Mischen zusammen und in Reihenfolge. `alt:["id1"]` bei offenen Fragen = Auswahlfragen mit demselben Inhalt, die in der Simulation nicht zusammen mit ihr drankommen.
 - Bereich (Tab) „Klausuren“ = Klausur-Simulation PK I: Module, Zeiten und Tests in `tools/src/app.js` unter `SIM` (Feld `pool` = weitere Tests eines Fachs). Feste Probeklausuren: Feld `kl` am Haupttest = 3 Listen von Frage-IDs, Punkte ≈ Minuten. Neue Klausurtage dort ergänzen.
 - `ph`: Schlüssel der Kursphase (Tabelle oben). `gap`: 0–7.
+- **Nicht erratbar:** Ablenker so ausführlich und ungefähr so lang wie die richtige Antwort, fachlich plausibel (keine Witz-Antworten). Die richtige Antwort darf höchstens in etwa ⅓ der Fragen eines Tests die längste sein (`check.js` meldet über 50 %). Richtig/Falsch-Fragen (2 Antworten) sparsam: höchstens etwa ¼ eines Tests, „Richtig“ und „Falsch“ etwa gleich oft.
 - Richtige Option immer an Position 0 (`a:0`), die App mischt. Frage-IDs global eindeutig (eigenes Präfix pro Test).
 - 15–40 Fragen pro Test, plausible Ablenker, kurze Erklärung, Zahlen mit Komma im Text.
 - Klausurtests heißen „Klausurtraining <Klausur>: <Fach>“.
