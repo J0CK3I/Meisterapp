@@ -1,7 +1,8 @@
 // Prüft work/test.html: node tools/check.js [testId "Fach"]  (der Bereich ergibt sich aus dem Feld ph des Tests)
-const fs=require("fs"),path=require("path");let JSDOM;try{({JSDOM}=require("jsdom"))}catch(e){({JSDOM}=require(path.join(process.cwd(),"node_modules/jsdom")))}
+const fs=require("fs"),path=require("path");let JSDOM,VirtualConsole;try{({JSDOM,VirtualConsole}=require("jsdom"))}catch(e){({JSDOM,VirtualConsole}=require(path.join(process.cwd(),"node_modules/jsdom")))}
 const html=fs.readFileSync(path.join(__dirname,"../work/test.html"),"utf8"),errs=[];
-const dom=new JSDOM(html,{runScripts:"dangerously",url:"https://example.org/#tests",beforeParse(w){w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};w.addEventListener("error",e=>errs.push(e.message));}});
+const vc=new VirtualConsole();(vc.forwardTo||vc.sendTo).call(vc,console,vc.forwardTo?{jsdomErrors:"none"}:{omitJSDOMErrors:true});vc.on("jsdomError",e=>{if(!/Not implemented/.test(e.message))errs.push(e.message);});
+const dom=new JSDOM(html,{virtualConsole:vc,runScripts:"dangerously",url:"https://example.org/#tests",beforeParse(w){w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};w.addEventListener("error",e=>errs.push(e.message));}});
 const w=dom.window,d=w.document;
 console.log("Fragenkatalog",w.eval("BANK_VERSION"),"| Tests",w.eval("TESTS.filter(n=>!n.mix).length"),"| Fragen",w.eval("TESTS.filter(n=>!n.mix).reduce((s,n)=>s+n.qs.length,0)"),"| Lernbegleiter",w.eval("LERNBEGLEITER.length"));
 const q=w.eval('TESTS.filter(n=>n.src!=="mix").concat(EXAMS).flatMap(s=>s.qs.map(q=>q.id))');const dup=q.filter((x,i)=>q.indexOf(x)!==i);console.log("doppelte Fragen-IDs:",dup.length?dup:"keine");
@@ -29,5 +30,5 @@ for(const [k,nk] of mods)for(let v=0;v<=nk;v++){w.eval(`simRun=null;simStart(${J
  console.log("Simulation",w.eval(`simName(simMod("${k}"))`),"·",v?"Klausur "+v:"gemischt","|",n,"Fragen,",pts,"Punkte für",min,"Min →",d.querySelector(".score").textContent);}
 w.eval("simRun=null;saveSimRun();simHome();area='es2';home();stopSimTimer()");
 w.eval("openTab('klausuren')");d.querySelector('[data-kt="pk1-po"]').click();const v1=w.eval("currentView+'/'+location.hash");d.querySelector("#back").click();console.log("Bereich Klausuren:",v1,"→ zurück:",w.eval("currentView+'/'+location.hash"));
-w.eval("fachView('Kontaktlinsenlehre')");d.querySelector("#ggo").click();const gsv=d.querySelectorAll(".gcard svg").length;d.querySelector("#gtrain").click();let gok=0;for(let i=0;i<20;i++){const c=w.eval("gTrain.cur.g");const pick=Math.min(4,Math.round(c*2)/2);d.querySelector(`[data-g="${pick}"]`).click();d.querySelector("#gnext").click();}console.log("Grading:",gsv,"Beispielbilder,","Training 20 Bilder →",w.eval("gTrain.ok"),"richtig");
+w.eval("fachView('Kontaktlinsenlehre')");d.querySelector("#ggo").click();const gsv=d.querySelectorAll(".gcard canvas.gimg").length;d.querySelector("#gtrain").click();let gok=0;for(let i=0;i<20;i++){const c=w.eval("gTrain.cur.g");const pick=Math.min(4,Math.round(c*2)/2);d.querySelector(`[data-g="${pick}"]`).click();d.querySelector("#gnext").click();}console.log("Grading:",gsv,"Beispielbilder,","Training 20 Bilder →",w.eval("gTrain.ok"),"richtig");
 console.log("Fehler:",errs.length?errs:"keine");w.close();

@@ -1037,122 +1037,456 @@ function simResult(){
   window.scrollTo(0,0);
 }
 
-/* ------------------ Grading nach Efron: eigene Schemazeichnungen, Beispiele und Doku-Training ------------------ */
-/* Die Bilder sind vereinfachte, selbst gezeichnete Schemata (SVG), keine Kopie der Efron-Tafeln. */
+/* ------------------ Grading nach Efron: realistische Übungsbilder ------------------ */
+/* Die Bilder werden im Gerät berechnet (Canvas): eigene Darstellung, keine Fotos und keine Kopie der Efron-Tafeln. */
 function gRng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-let gUid = 0;
-const gMix = (a, b, t)=>{ const h = s=>[1,3,5].map(i=>parseInt(s.slice(i, i + 2), 16)); const A = h(a), B = h(b); return "#" + A.map((v,i)=>Math.round(v + (B[i] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, "0")).join(""); };
-const gF = v => v.toFixed(1);
-const EYE = { cx: 120, cy: 75, ri: 36 };
-/* Augenausschnitt: Lidhaut, Lidspalte (Clip), Sklera; inner() malt in die Lidspalte, top() darüber */
-function gEye(id, sclera, inner, top, irisCol){
-  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img">
-    <defs><clipPath id="c${id}"><path d="M8,75 Q120,-12 232,75 Q120,160 8,75Z"/></clipPath>
-      <radialGradient id="i${id}"><stop offset="0" stop-color="${irisCol || "#6b8fa8"}"/><stop offset="1" stop-color="${gMix(irisCol || "#6b8fa8", "#1d2b36", .55)}"/></radialGradient></defs>
-    <rect width="240" height="150" fill="#e6c2a3"/>
-    <g clip-path="url(#c${id})"><rect width="240" height="150" fill="${sclera}"/>${inner || ""}
-      <circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri}" fill="url(#i${id})" stroke="#6e5a4c" stroke-width="1.6"/>
-      <circle cx="${EYE.cx}" cy="${EYE.cy}" r="13" fill="#111"/>${top || ""}
-      <ellipse cx="${EYE.cx + 12}" cy="${EYE.cy - 14}" rx="6" ry="3.5" fill="#fff" opacity=".75"/></g>
-    <path d="M8,75 Q120,-12 232,75" fill="none" stroke="#b88a6b" stroke-width="3"/><path d="M8,75 Q120,160 232,75" fill="none" stroke="#c99878" stroke-width="2"/></svg>`;
+const GW = 560, GH = 350;
+const gCl = (v, a = 0, b = 1)=>v < a ? a : v > b ? b : v;
+const gSm = (a, b, v)=>{ const t = gCl((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const gHex = s=>[1, 3, 5].map(i=>parseInt(s.slice(i, i + 2), 16));
+const gMix = (a, b, t)=>{ const A = gHex(a), B = gHex(b); return "#" + A.map((v, i)=>Math.round(v + (B[i] - v) * gCl(t)).toString(16).padStart(2, "0")).join(""); };
+const gA = (hex, a)=>{ const [r, g, b] = gHex(hex); return `rgba(${r},${g},${b},${a})`; };
+function gCv(w, h){ const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function g2d(c){ try { return c.getContext("2d"); } catch(e){ return null; } }
+function gLayer(W, H, S){ const c = gCv(W, H), x = g2d(c); x.setTransform(S, 0, 0, S, 0, 0); return [c, x]; }
+/* glatte Rauschfunktion (periodisch 128) und fraktales Rauschen */
+function gNoise(r, cell){
+  const N = 128, p = new Float32Array(N * N); for(let i = 0; i < p.length; i++) p[i] = r();
+  return (x, y)=>{ x /= cell; y /= cell; const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, X = xi & 127, Y = yi & 127, X1 = (X + 1) & 127, Y1 = (Y + 1) & 127;
+    const a = p[Y * N + X], b = p[Y * N + X1], c = p[Y1 * N + X], d = p[Y1 * N + X1], su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv; };
 }
-/* geschlängelte Linie von (x,y) Richtung (tx,ty) */
-function gVessel(r, x, y, tx, ty, steps, wig){
-  let d = `M${gF(x)},${gF(y)}`;
-  for(let i = 1; i <= steps; i++){ const t = i / steps; d += ` L${gF(x + (tx - x) * t + (r() - .5) * wig)},${gF(y + (ty - y) * t + (r() - .5) * wig)}`; }
-  return d;
+function gFbm(r, cell, oct = 4){ const ns = []; for(let i = 0; i < oct; i++) ns.push(gNoise(r, cell / Math.pow(2, i)));
+  return (x, y)=>{ let s = 0, a = 1, t = 0; for(const n of ns){ s += n(x, y) * a; t += a; a *= .5; } return s / t; }; }
+/* Pixel-Ebene: fn(x, y, o) in Bildkoordinaten (560×350), schreibt Farbe in o */
+function gPix(W, H, S, fn, x0 = 0, y0 = 0, x1 = GW, y1 = GH){
+  const c = gCv(W, H), ctx = g2d(c), X0 = Math.max(0, Math.floor(x0 * S)), Y0 = Math.max(0, Math.floor(y0 * S)), X1 = Math.min(W, Math.ceil(x1 * S)), Y1 = Math.min(H, Math.ceil(y1 * S));
+  const w = X1 - X0, h = Y1 - Y0; if(w <= 0 || h <= 0) return c;
+  const img = ctx.createImageData(w, h), d = img.data, o = [0, 0, 0, 255];
+  for(let j = 0; j < h; j++) for(let i = 0; i < w; i++){ o[3] = 255; fn((X0 + i + .5) / S, (Y0 + j + .5) / S, o); const k = (j * w + i) * 4; d[k] = o[0]; d[k + 1] = o[1]; d[k + 2] = o[2]; d[k + 3] = o[3]; }
+  ctx.putImageData(img, X0, Y0); return c;
 }
-function gBulbar(g, seed){
-  const r = gRng(seed), n = Math.round(5 + g * 7); let v = "";
-  for(let i = 0; i < n; i++){
-    const left = r() < .5, x = left ? 10 + r() * 40 : 190 + r() * 40, y = 40 + r() * 70;
-    const ang = Math.atan2(y - EYE.cy, x - EYE.cx), stop = EYE.ri + 6 + r() * 10;
-    const tx = EYE.cx + Math.cos(ang) * stop, ty = EYE.cy + Math.sin(ang) * stop * .8;
-    const w = .45 + g * .32 + r() * .35, col = `hsl(${356 - g * 2},${50 + g * 9}%,${64 - g * 7}%)`;
-    v += `<path d="${gVessel(r, x, y, tx, ty, 6, 6)}" stroke="${col}" stroke-width="${gF(w)}" fill="none" opacity="${gF(.4 + g * .13)}" stroke-linecap="round"/>`;
-    if(g > 1 && r() < .6){ const bx = x + (tx - x) * .5, by = y + (ty - y) * .5; v += `<path d="${gVessel(r, bx, by, bx + (r() - .5) * 30, by + (r() - .5) * 26, 3, 4)}" stroke="${col}" stroke-width="${gF(w * .6)}" fill="none" opacity="${gF(.35 + g * .1)}"/>`; }
+/* Weichzeichnen durch Verkleinern und Vergrößern (ohne ctx.filter, läuft auch auf älteren iPads) */
+function gBlur(src, px){
+  if(px < .7) return src;
+  const n = Math.max(1, Math.min(6, Math.round(Math.log2(px * 1.5)))), sizes = []; let c = src;
+  for(let i = 0; i < n; i++){ const d = gCv(c.width / 2, c.height / 2); g2d(d).drawImage(c, 0, 0, d.width, d.height); sizes.push([c.width, c.height]); c = d; }
+  for(let i = n - 1; i >= 0; i--){ const d = gCv(sizes[i][0], sizes[i][1]); g2d(d).drawImage(c, 0, 0, d.width, d.height); c = d; }
+  return c;
+}
+function gPut(x, layer, op = "source-over", alpha = 1){ x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = op; x.globalAlpha = gCl(alpha); x.drawImage(layer, 0, 0, x.canvas.width, x.canvas.height); x.restore(); }
+function gFlip(x, W, H, fx, fy){ if(!fx && !fy) return; const t = gCv(W, H); g2d(t).drawImage(x.canvas, 0, 0); x.save(); x.setTransform(fx ? -1 : 1, 0, 0, fy ? -1 : 1, fx ? W : 0, fy ? H : 0); x.clearRect(0, 0, W, H); x.drawImage(t, 0, 0); x.restore(); }
+/* Kurven */
+function gBez(P, t){ const [a, b, c, d] = P, u = 1 - t; return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]]; }
+function gBezD(P, t){ const [a, b, c, d] = P, u = 1 - t; return [3 * u * u * (b[0] - a[0]) + 6 * u * t * (c[0] - b[0]) + 3 * t * t * (d[0] - c[0]), 3 * u * u * (b[1] - a[1]) + 6 * u * t * (c[1] - b[1]) + 3 * t * t * (d[1] - c[1])]; }
+function gCurve(x, P){ x.beginPath(); x.moveTo(P[0][0], P[0][1]); x.bezierCurveTo(P[1][0], P[1][1], P[2][0], P[2][1], P[3][0], P[3][1]); }
+function gAp(up, lo){ const p = new Path2D(); p.moveTo(up[0][0], up[0][1]); p.bezierCurveTo(up[1][0], up[1][1], up[2][0], up[2][1], up[3][0], up[3][1]); p.lineTo(lo[3][0], lo[3][1]); p.bezierCurveTo(lo[2][0], lo[2][1], lo[1][0], lo[1][1], lo[0][0], lo[0][1]); p.closePath(); return p; }
+/* Gefäßbaum: Liste von Polylinien [x, y, Breite]; fan = Verzweigung erst im vorderen Teil */
+function gVes(r, o, out = []){
+  const grow = (x, y, a, len, w, depth)=>{
+    const n = Math.max(3, Math.round(len / 4.5)), st = len / n, pts = [[x, y, w]]; let da = 0;
+    for(let i = 1; i <= n; i++){
+      da = da * .55 + (r() - .5) * o.wig; a += da;
+      if(o.tx != null){ let d = Math.atan2(o.ty - y, o.tx - x) - a; while(d > Math.PI) d -= 2 * Math.PI; while(d < -Math.PI) d += 2 * Math.PI; a += d * o.steer; }
+      x += Math.cos(a) * st; y += Math.sin(a) * st;
+      const ww = w * (1 - o.taper * i / n); pts.push([x, y, ww]);
+      if(depth > 0 && i > 1 && i < n - 1 && i / n > (o.fan || 0) && r() < o.branch) grow(x, y, a + (r() < .5 ? -1 : 1) * (.3 + r() * .75), len * (.25 + r() * .4) * (1 - i / n * .4), ww * .65, depth - 1);
+    }
+    out.push(pts);
+  };
+  grow(o.x, o.y, o.a, o.len, o.w, o.depth || 0);
+  return out;
+}
+function gDrawVes(x, paths, col){
+  x.lineCap = "round"; x.lineJoin = "round";
+  for(const p of paths) for(let i = 1; i < p.length; i++){ const w = (p[i - 1][2] + p[i][2]) / 2; x.strokeStyle = col(w); x.lineWidth = Math.max(.35, w); x.beginPath(); x.moveTo(p[i - 1][0], p[i - 1][1]); x.lineTo(p[i][0], p[i][1]); x.stroke(); }
+}
+const gVesCol = w => w > 2.6 ? "#9c1f27" : w > 1.6 ? "#ad2b2d" : w > .9 ? "#bd3b39" : "#c9534c";
+/* Gefäße weich (Halo) und leicht unscharf (Kern) auf die Unterlage multiplizieren */
+function gVesPut(x, W, H, S, paths, core, halo, blur = 4, col = gVesCol, soft = .7){
+  const [l, lx] = gLayer(W, H, S); gDrawVes(lx, paths, col);
+  if(halo > 0) gPut(x, gBlur(l, blur * S), "multiply", halo);
+  gPut(x, gBlur(l, soft * S), "multiply", core);
+}
+function gLash(x, x0, y0, dx, dy, len, curl, w){
+  const nx = -dy, ny = dx, ex = x0 + dx * len + nx * curl, ey = y0 + dy * len + ny * curl, cx = x0 + dx * len * .55, cy = y0 + dy * len * .55, L = [], R = [], n = 10;
+  for(let i = 0; i <= n; i++){ const t = i / n, u = 1 - t, px = u * u * x0 + 2 * u * t * cx + t * t * ex, py = u * u * y0 + 2 * u * t * cy + t * t * ey;
+    const tx = 2 * u * (cx - x0) + 2 * t * (ex - cx), ty = 2 * u * (cy - y0) + 2 * t * (ey - cy), tl = Math.hypot(tx, ty) || 1, ww = w * Math.pow(1 - t * .92, .8) / 2;
+    L.push([px - ty / tl * ww, py + tx / tl * ww]); R.push([px + ty / tl * ww, py - tx / tl * ww]); }
+  x.beginPath(); x.moveTo(L[0][0], L[0][1]); for(const p of L) x.lineTo(p[0], p[1]); for(const p of R.reverse()) x.lineTo(p[0], p[1]); x.closePath(); x.fill();
+}
+/* Wimpernreihe entlang einer Lidkurve, in Büscheln, unscharf */
+function gLashes(W, H, S, r, C, o){
+  const [l, x] = gLayer(W, H, S); x.fillStyle = o.col || "rgba(26,17,12,.97)"; let i = 0;
+  while(i < o.n){
+    const clump = 1 + Math.floor(r() * 3), t = o.t0 + (o.t1 - o.t0) * (i + r() * .7) / o.n, [px, py] = gBez(C, t), [dx, dy] = gBezD(C, t), dl = Math.hypot(dx, dy) || 1;
+    let nx = dy / dl, ny = -dx / dl; if((ny < 0) !== o.up){ nx = -nx; ny = -ny; }
+    const side = (t - .5) * o.spread, tip = (r() - .5) * o.len * .3;
+    for(let k = 0; k < clump && i < o.n; k++, i++){
+      const ax = nx + side + (r() - .5) * .3, ay = ny, al = Math.hypot(ax, ay), len = o.len * (.6 + r() * .65);
+      gLash(x, px + (r() - .5) * 5 + nx * o.off, py + (r() - .5) * 2 + ny * o.off, ax / al, ay / al, len, tip + (r() - .5) * len * .15 + (o.curl || 0) * len * (side >= 0 ? 1 : -1), o.w * (.75 + r() * .5));
+    }
   }
-  return gEye(++gUid, gMix("#f7f3ec", "#eea59a", g / 4 * .75), v);
+  return gBlur(l, (o.soft || 0) * S);
 }
-function gLimbal(g, seed){
-  const r = gRng(seed); let v = `<circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri + 4}" fill="none" stroke="#d9534f" stroke-width="${gF(4 + g * 1.5)}" opacity="${gF(g * .13)}"/>`;
-  const n = Math.round(8 + g * 16);
-  for(let i = 0; i < n; i++){ const a = r() * Math.PI * 2, l = 2 + g * 2.6 + r() * 3, r0 = EYE.ri + 1;
-    v += `<path d="${gVessel(r, EYE.cx + Math.cos(a) * (r0 + l), EYE.cy + Math.sin(a) * (r0 + l), EYE.cx + Math.cos(a) * r0, EYE.cy + Math.sin(a) * r0, 3, 1.5)}" stroke="#c9302c" stroke-width="${gF(.4 + g * .22)}" fill="none" opacity="${gF(.35 + g * .14)}"/>`; }
-  for(let i = 0; i < 6; i++){ const x = r() < .5 ? 15 + r() * 30 : 195 + r() * 30, y = 50 + r() * 50; v += `<path d="${gVessel(r, x, y, EYE.cx + (x < 120 ? -60 : 60), y, 4, 5)}" stroke="#e48b86" stroke-width=".6" fill="none" opacity=".5"/>`; }
-  return gEye(++gUid, "#f6f1ea", v);
+/* Haut, Sklera, Iris */
+const G_SKIN = ["#dcae94", "#d4a184", "#e2b9a2", "#c9967a", "#bf8a6c"];
+const G_IRIS = [["#6f8ea6", "#a3b8c6", "#2c4152"], ["#6a4a2f", "#a47c4c", "#33210f"], ["#6b7444", "#ab9a5c", "#2f2d17"], ["#7d93a0", "#b9c2bf", "#37464f"], ["#4e3423", "#7d5a39", "#1f140b"]];
+const gSkinPick = r=>G_SKIN[Math.floor(r() * G_SKIN.length)];
+const gIrisPal = r=>{ const u = r(); return G_IRIS[u < .36 ? 0 : u < .6 ? 1 : u < .76 ? 2 : u < .88 ? 3 : 4]; };
+function gSkinTex(W, H, S, r, base, red = 0){
+  const n1 = gFbm(r, 80, 4), n2 = gNoise(r, 2.2), n3 = gNoise(r, 7), B = gHex(gMix(base, "#c8645c", red));
+  return gPix(W, H, S, (x, y, o)=>{ const p = n2(x, y), v = (n1(x, y) - .5) * 24 + (p - .5) * 10 - (p > .78 ? (p - .78) * 60 : 0) + (n3(x, y) - .5) * 8; o[0] = B[0] + v; o[1] = B[1] + v * .9; o[2] = B[2] + v * .85; });
 }
-function gStain(g, seed){
-  const r = gRng(seed), n = Math.round(2.2 * g * g * g + 2 * g); let v = "";
-  for(let i = 0; i < n; i++){ let a = r() * Math.PI * 2, d = Math.sqrt(r()) * (EYE.ri - 3); const x = EYE.cx + Math.cos(a) * d, y = EYE.cy + Math.abs(Math.sin(a)) * d * (r() < .7 ? 1 : -1);
-    v += `<circle cx="${gF(x)}" cy="${gF(y)}" r="${gF(.7 + r() * .9)}" fill="#b8ff5e" opacity=".9"/>`; }
-  if(g > 2.6){ for(let i = 0; i < Math.round((g - 2.5) * 2); i++){ v += `<ellipse cx="${gF(EYE.cx - 12 + r() * 24)}" cy="${gF(EYE.cy + 10 + r() * 14)}" rx="${gF(5 + r() * 6)}" ry="${gF(3 + r() * 3)}" fill="#b8ff5e" opacity=".45"/>`; } }
-  const id = ++gUid;
-  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><defs><clipPath id="c${id}"><path d="M8,75 Q120,-12 232,75 Q120,160 8,75Z"/></clipPath></defs>
-    <rect width="240" height="150" fill="#0a1226"/><g clip-path="url(#c${id})"><rect width="240" height="150" fill="#11214a"/>
-    <circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri}" fill="#1c3a7a" stroke="#2c4f9c" stroke-width="1.5"/><circle cx="${EYE.cx}" cy="${EYE.cy}" r="13" fill="#0b1633"/>${v}</g>
-    <path d="M8,75 Q120,-12 232,75" fill="none" stroke="#1b2a52" stroke-width="3"/></svg>`;
+function gScleraTex(W, H, S, r, base, box){
+  const n1 = gFbm(r, 60, 4), n2 = gNoise(r, 3.4), n3 = gFbm(r, 160, 2), B = gHex(base);
+  return gPix(W, H, S, (x, y, o)=>{ const v = (n1(x, y) - .5) * 14 + (n2(x, y) - .5) * 4, w = (n3(x, y) - .5) * 14; o[0] = B[0] + v + w * .3; o[1] = B[1] + v * .97; o[2] = B[2] + v * .92 - w * .6; }, ...(box || [0, 0, GW, GH]));
 }
-function gNeo(g, seed){
-  const r = gRng(seed), n = Math.round(g * 5); let v = `<circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri + 3}" fill="none" stroke="#e07a74" stroke-width="5" opacity="${gF(.1 + g * .06)}"/>`;
-  for(let i = 0; i < n; i++){ const a = -Math.PI / 2 + (r() - .5) * 2.4, depth = 2 + g * 3.2 + r() * g * 1.5, r0 = EYE.ri + 3, r1 = EYE.ri - depth;
-    const p = (rr, da)=>`${gF(EYE.cx + Math.cos(a + da) * rr)},${gF(EYE.cy + Math.sin(a + da) * rr)}`;
-    v += `<path d="M${p(r0, -.03)} Q${p((r0 + r1) / 2, -.05)} ${p(r1, 0)} Q${p((r0 + r1) / 2, .05)} ${p(r0, .03)}" stroke="#c0392b" stroke-width="${gF(.5 + g * .15)}" fill="none" opacity=".85"/>`; }
-  return gEye(++gUid, "#f6f1ea", "", v);
+function gIrisTex(W, H, S, r, cx, cy, R, pal, pup){
+  const kA = 384 / (2 * Math.PI), kB = 1024 / (2 * Math.PI), nA = gNoise(r, 1), nB = gNoise(r, 1), nC = gFbm(r, R * .16, 3), nD = gNoise(r, 1);
+  const L = gHex(pal[1]), M = gHex(pal[0]), D = gHex(pal[2]);
+  return gPix(W, H, S, (x, y, o)=>{
+    const dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy) / R;
+    if(d > 1.03){ o[3] = 0; return; }
+    const cn = nC(x, y), th = Math.atan2(dy, dx) + Math.PI + (cn - .5) * .12 * d, f1 = nA(th * kA, d * 3.2), f2 = nB(th * kB, d * 7);
+    const col = .5 + .03 * Math.sin(th * 9 + cn * 5), tz = gSm(col - .05, col + .07, d), fib = .86 + .24 * (f1 - .5) + .14 * (f2 - .5);
+    let c0 = L[0] + (M[0] - L[0]) * tz, c1 = L[1] + (M[1] - L[1]) * tz, c2 = L[2] + (M[2] - L[2]) * tz;
+    const cr = Math.exp(-Math.pow((d - col) / .035, 2)) * .1, crypt = gSm(.34, .22, cn) * (d > col ? .28 : .12), furrow = Math.pow(Math.max(0, Math.sin(d * 46 + cn * 3)), 18) * .14 * gSm(.6, .8, d);
+    const k = fib * (1 + cr - crypt - furrow) * (.88 + .26 * cn); c0 *= k; c1 *= k; c2 *= k;
+    const lm = gSm(.78, 1, d) * .8; c0 += (D[0] - c0) * lm; c1 += (D[1] - c1) * lm; c2 += (D[2] - c2) * lm;
+    const ru = gSm(pup + .05, pup, d) * .8; c0 += (40 - c0) * ru; c1 += (25 - c1) * ru; c2 += (18 - c2) * ru;
+    const pe = gSm(pup - .012, pup + .006, d), pn = 5 + nD(th * kA * 2, d * 4) * 5;
+    o[0] = pn + (c0 - pn) * pe; o[1] = pn * .8 + (c1 - pn * .8) * pe; o[2] = pn * .8 + (c2 - pn * .8) * pe; o[3] = 255 * gSm(1.03, .99, d);
+  }, cx - R * 1.05, cy - R * 1.05, cx + R * 1.05, cy + R * 1.05);
 }
-function gPapil(g, seed){
-  const r = gRng(seed), size = [0, 1.2, 2.2, 3.6, 6][Math.round(g)] * (0.85 + (g % 1) * .3), base = gMix("#f2c4b8", "#d8574f", g / 4 * .8); let v = "";
-  if(g < 1.8){ for(let i = 0; i < 9; i++){ const y = 30 + i * 10 + r() * 4; v += `<path d="${gVessel(r, 25, y, 215, y + (r() - .5) * 10, 8, 3)}" stroke="#c0605a" stroke-width=".7" fill="none" opacity="${gF(.6 - g * .25)}"/>`; } }
-  if(size > 0){ const step = size * 2.3 + 1; for(let y = 28; y < 122; y += step) for(let x = 26 + ((y / step) % 2) * step / 2; x < 214; x += step){
-    const s = size * (.75 + r() * .5); v += `<circle cx="${gF(x + (r() - .5) * step * .3)}" cy="${gF(y + (r() - .5) * step * .3)}" r="${gF(s)}" fill="${gMix(base, "#fbe0da", .35)}" stroke="${gMix(base, "#7a1f1a", .45)}" stroke-width="${gF(.3 + g * .12)}"/>`; } }
-  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="240" height="150" fill="#e6c2a3"/>
-    <rect x="18" y="18" width="204" height="110" rx="26" fill="${base}"/>${v}
-    <path d="M20,128 Q120,140 220,128" stroke="#7a5642" stroke-width="3" fill="none"/>${Array.from({length: 14}, (_, i)=>`<path d="M${30 + i * 13},130 q2,9 6,14" stroke="#3b2a20" stroke-width="1.4" fill="none"/>`).join("")}</svg>`;
+/* Hornhaut: Limbussaum und Reflex der Lichtquelle */
+function gCornea(x, W, H, S, r, cx, cy, R, scl, refl = 1){
+  const lg = x.createRadialGradient(cx, cy, R * .9, cx, cy, R * 1.08);
+  lg.addColorStop(0, gA(scl, 0)); lg.addColorStop(.48, "rgba(165,176,188,.2)"); lg.addColorStop(.64, gA(scl, .5)); lg.addColorStop(1, gA(scl, 0));
+  x.fillStyle = lg; x.beginPath(); x.arc(cx, cy, R * 1.1, 0, Math.PI * 2); x.fill();
+  if(!refl) return;
+  const [l, lx] = gLayer(W, H, S), hx = cx + R * (.2 + r() * .1), hy = cy - R * (.3 + r() * .08), s = Math.min(R, 130);
+  lx.fillStyle = "#fff"; lx.beginPath(); lx.ellipse(hx, hy, s * .055, s * .09, -.25, 0, Math.PI * 2); lx.fill();
+  lx.fillStyle = "rgba(255,255,255,.35)"; lx.beginPath(); lx.ellipse(hx - s * .25, hy + s * .05, s * .05, s * .07, -.25, 0, Math.PI * 2); lx.fill();
+  gPut(x, gBlur(l, 2.5 * S), "screen", .6 * refl); gPut(x, gBlur(l, .8 * S), "screen", .85 * refl);
 }
-function gBleph(g, seed){
-  const r = gRng(seed), th = 4 + g * 1.6, red = gMix("#d9a58e", "#c9413a", g / 4); let v = "";
-  for(let i = 0; i < 22; i++){ const x = 14 + i * 9.8 + r() * 3; v += `<path d="M${gF(x)},${gF(78 + th)} q${gF(-3 + r() * 6)},20 ${gF(2 + r() * 6)},${gF(38 + r() * 10)}" stroke="#2b1d16" stroke-width="1.5" fill="none"/>`;
-    if(r() < g / 4.5){ v += `<ellipse cx="${gF(x + 1)}" cy="${gF(80 + th + r() * 10)}" rx="${gF(1.5 + g * .6)}" ry="${gF(1.2 + g * .4)}" fill="#e9d27a" stroke="#b39a3e" stroke-width=".5"/>`; } }
-  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="240" height="150" fill="#f3eee8"/>
-    <rect y="0" width="240" height="${gF(70 - g * 1.5)}" fill="${gMix("#e6c2a3", "#e2a08c", g / 4 * .6)}"/>
-    <rect y="${gF(70 - g * 1.5)}" width="240" height="${gF(8 + g * 1.5 + th)}" fill="${red}"/>${v}
-    <rect y="125" width="240" height="25" fill="#f7f3ec"/></svg>`;
+/* Kugelschattierung und Glanz auf der feuchten Bindehaut */
+function gShade(x, cx, cy, r0, r1, a){ const g = x.createRadialGradient(cx, cy, r0, cx, cy, r1); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, `rgba(120,85,75,${a})`); x.save(); x.globalCompositeOperation = "multiply"; x.fillStyle = g; x.fillRect(0, 0, GW, GH); x.restore(); }
+function gGloss(x, W, H, S, r, box, n, a){ const [l, lx] = gLayer(W, H, S); lx.fillStyle = "#fff";
+  for(let i = 0; i < n; i++){ lx.globalAlpha = .4 + r() * .6; lx.beginPath(); lx.ellipse(box[0] + r() * (box[2] - box[0]), box[1] + r() * (box[3] - box[1]), 1 + r() * 3, .6 + r() * 1.4, r() * 3, 0, 7); lx.fill(); }
+  lx.globalAlpha = 1; gPut(x, gBlur(l, 1 * S), "screen", a); }
+/* Augenszene: Bulbus (Callback), Lider als eigene, unscharfe Ebene, Wimpern */
+function gEyeScene(x, W, H, S, r, P){
+  const skin = P.skin || gSkinPick(r), ap = gAp(P.up, P.lo);
+  const [gl, gx] = gLayer(W, H, S); P.globe(gx);
+  const [sl, sx] = gLayer(W, H, S); sx.strokeStyle = "#4a281d"; sx.lineWidth = 30; gCurve(sx, P.up); sx.stroke(); sx.lineWidth = 14; gCurve(sx, P.lo); sx.stroke();
+  gPut(gx, gBlur(sl, 10 * S), "multiply", .4);
+  gx.strokeStyle = "rgba(255,255,255,.4)"; gx.lineWidth = 5; gCurve(gx, P.lo); gx.stroke(); gx.strokeStyle = "rgba(255,255,255,.75)"; gx.lineWidth = 1.3; gCurve(gx, P.lo.map(p=>[p[0], p[1] - 2.6])); gx.stroke();
+  gPut(x, gl);
+  const [ll, lx] = gLayer(W, H, S); lx.drawImage(gSkinTex(W, H, S, r, skin, P.skinRed || 0), 0, 0, GW, GH);
+  const sh = (C, dy, col, wd, a)=>{ lx.save(); lx.globalAlpha = a; lx.strokeStyle = col; lx.lineWidth = wd; gCurve(lx, C.map(p=>[p[0], p[1] + dy])); lx.stroke(); lx.restore(); };
+  sh(P.up, -26, "#fff4ea", 22, .16); sh(P.up, -62, "#6a3d2c", 20, .12); sh(P.lo, 16, "#fff4ea", 14, .12);
+  const mar = gMix(skin, "#bf7568", .6); lx.lineCap = "round"; lx.strokeStyle = mar; lx.lineWidth = 13; gCurve(lx, P.up); lx.stroke(); lx.lineWidth = 11; gCurve(lx, P.lo); lx.stroke();
+  lx.strokeStyle = "rgba(70,35,28,.45)"; lx.lineWidth = 1.6; gCurve(lx, P.up); lx.stroke(); gCurve(lx, P.lo); lx.stroke();
+  lx.fillStyle = "#000"; lx.globalCompositeOperation = "destination-out"; lx.fill(ap); lx.globalCompositeOperation = "source-over";
+  gPut(x, gBlur(ll, (P.dofLid || 1.2) * S));
+  if(P.lashLo !== false) gPut(x, gLashes(W, H, S, r, P.lo, { n: P.nLo || 20, len: P.lenLo || 24, up: false, w: 1.8, off: 4, spread: .9, t0: .1, t1: .9, soft: P.dofLash || 1.2 }));
+  if(P.lashUp !== false) gPut(x, gLashes(W, H, S, r, P.up, { n: P.nUp || 44, len: P.lenUp || 55, up: true, w: 2.6, off: 4, spread: 1, curl: .12, t0: .05, t1: .95, soft: P.dofLash || 1.2 }));
 }
-function gCysts(g, seed){
-  const r = gRng(seed), n = Math.round(2.5 * g * g * g + 3 * g), id = ++gUid; let v = "";
-  for(let i = 0; i < n; i++){ const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 52, x = 120 + Math.cos(a) * d, y = 75 + Math.sin(a) * d * .8;
-    v += `<circle cx="${gF(x)}" cy="${gF(y)}" r="1.3" fill="#fff6d8"/><circle cx="${gF(x + .7)}" cy="${gF(y + .7)}" r="1.3" fill="#5a2a10" opacity=".55"/>`; }
-  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><defs><radialGradient id="r${id}"><stop offset="0" stop-color="#e08a3c"/><stop offset=".8" stop-color="#9c4a1a"/><stop offset="1" stop-color="#2a1208"/></radialGradient></defs>
-    <rect width="240" height="150" fill="#120a06"/><ellipse cx="120" cy="75" rx="70" ry="58" fill="url(#r${id})"/>${v}</svg>`;
+/* Fotoeindruck: leicht weich, Vignette, Korn */
+function gFinish(x, W, H, S, r, vig = .3, grain = 7, soft = .45){
+  if(soft > 0){ const t = gCv(W, H); g2d(t).drawImage(x.canvas, 0, 0); gPut(x, gBlur(t, 1.4 * S), "source-over", soft); }
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
+  const v = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .72); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, `rgba(0,0,0,${vig})`);
+  x.fillStyle = v; x.fillRect(0, 0, W, H);
+  const img = x.getImageData(0, 0, W, H), d = img.data; for(let i = 0; i < d.length; i += 4){ const n = (r() - .5) * grain; d[i] += n; d[i + 1] += n * .95; d[i + 2] += n * 1.05; }
+  x.putImageData(img, 0, 0); x.restore();
 }
-function gPoly(g, seed){
-  const r = gRng(seed), s = 11, vary = g * .14; let v = "";
-  for(let row = -1; row < 13; row++) for(let col = -1; col < 18; col++){
-    const cx = col * s * 1.5 + 6, cy = row * s * 1.732 + (col % 2 ? s * .866 : 0);
-    const k = 1 + g * .04 + (r() - .5) * 2 * vary + (r() < g * .04 ? .7 : 0), jx = (r() - .5) * g * 2.2, jy = (r() - .5) * g * 2.2;
-    const pts = Array.from({length: 6}, (_, i)=>{ const a = Math.PI / 3 * i + (r() - .5) * vary * .6; return `${gF(cx + jx + Math.cos(a) * s * k)},${gF(cy + jy + Math.sin(a) * s * k)}`; }).join(" ");
-    v += `<polygon points="${pts}" fill="#d9d4cc" stroke="#3d3a36" stroke-width="1.1"/>`; }
-  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="240" height="150" fill="#d9d4cc"/>${v}</svg>`;
+
+/* 1 Bindehautrötung bulbär: Blick auf die seitliche Bindehaut, Hornhaut am Bildrand */
+function gpBulbar(x, W, H, S, g, r, o){
+  const cx = 26, cy = 178, R = 222, scl = gMix("#efe9df", "#f1d8d1", g / 4 * .6), pal = gIrisPal(r);
+  gEyeScene(x, W, H, S, r, { up: [[-40, 52], [150, -8], [390, 6], [600, 74]], lo: [[-40, 330], [170, 372], [390, 352], [600, 292]], lenUp: 80, nUp: 40, lenLo: 34, nLo: 18, dofLid: 2.2, dofLash: 2.8,
+    globe(x){
+      gPut(x, gScleraTex(W, H, S, r, scl));
+      const deep = []; for(let i = 0; i < 5; i++){ const a = (r() - .5) * 1.6; gVes(r, { x: cx + Math.cos(a) * R * 1.07, y: cy + Math.sin(a) * R * 1.07, a: a + (r() - .5) * .3, len: 140 + r() * 170, w: 2.4, wig: .1, steer: 0, taper: .3, branch: .05, depth: 1 }, deep); }
+      gVesPut(x, W, H, S, deep, .12 + g * .03, .08, 3, ()=>"#7c4160", 2.2);
+      const [fl, fx] = gLayer(W, H, S), gr = fx.createRadialGradient(640, 180, 40, 640, 180, 430); gr.addColorStop(0, "#df6f72"); gr.addColorStop(.55, "#eb9897"); gr.addColorStop(1, "rgba(240,190,190,0)");
+      fx.fillStyle = gr; fx.fillRect(0, 0, GW, GH); fx.fillStyle = "rgba(225,110,112,.7)"; fx.fillRect(250, 0, 330, 78); fx.fillRect(250, 285, 330, 70);
+      gPut(x, gBlur(fl, 26 * S), "multiply", .05 + g * .16);
+      const fine = [], nf = Math.round(5 + g * 8 + g * g * 4);
+      for(let i = 0; i < nf; i++) gVes(r, { x: 270 + r() * 300, y: 50 + r() * 260, a: r() * 6.3, len: 22 + r() * 50, w: .5 + r() * .45 + g * .1, wig: .75, steer: 0, taper: .5, branch: .35, depth: 2 }, fine);
+      gVesPut(x, W, H, S, fine, .2 + g * .13, .04 + g * .07, 3);
+      const n = Math.round(4 + g * 4.6), tr = [];
+      for(let i = 0; i < n; i++){
+        const u = r(), sx = u < .5 ? 560 + r() * 30 : 300 + r() * 270, sy = u < .5 ? 60 + r() * 240 : (u < .75 ? 30 + r() * 30 : 300 + r() * 30);
+        const ta = (r() - .5) * 1.5, tx = cx + Math.cos(ta) * R * 1.04, ty = cy + Math.sin(ta) * R * 1.04, dist = Math.hypot(tx - sx, ty - sy);
+        gVes(r, { x: sx, y: sy, a: Math.atan2(ty - sy, tx - sx) + (r() - .5) * .5, len: dist * (.55 + r() * .45), w: 1.2 + g * .6 + r() * .9, wig: .22 + g * .05, steer: .06, tx, ty, taper: .75, branch: .16 + g * .04, depth: 3 }, tr);
+      }
+      gVesPut(x, W, H, S, tr, .5 + g * .11, .12 + g * .1, 4.5);
+      gShade(x, cx + 60, cy, R * 1.1, R * 2.7, .3);
+      gPut(x, gBlur(gIrisTex(W, H, S, r, cx, cy, R, pal, .33 + r() * .05), .8 * S));
+      gCornea(x, W, H, S, r, cx, cy, R, scl);
+      gGloss(x, W, H, S, r, [280, 70, 560, 290], 14, .5);
+    } });
+  if(o.nasal){ const [cl, c2] = gLayer(W, H, S); c2.fillStyle = "#d48582"; c2.beginPath(); c2.ellipse(570, 180, 34, 60, 0, 0, 7); c2.fill(); c2.fillStyle = "rgba(236,170,162,.85)"; c2.beginPath(); c2.ellipse(528, 180, 10, 72, 0, 0, 7); c2.fill(); gPut(x, gBlur(cl, 4 * S), "source-over", .85); }
+  gFinish(x, W, H, S, r);
+  gFlip(x, W, H, o.flipX, false);
+}
+
+/* 2 Limbusrötung: Auge von vorn, nah */
+function gpLimbal(x, W, H, S, g, r, o){
+  const cx = 280, cy = 184, R = 150, scl = "#efe9df", pal = gIrisPal(r);
+  const wt = a=>{ const s = Math.sin(a); return o.ort === "oben" ? gSm(.15, -.7, s) * .88 + .12 : o.ort === "unten" ? gSm(-.15, .7, s) * .88 + .12 : .9; };
+  gEyeScene(x, W, H, S, r, { up: [[-80, 180], [90, 8], [470, 4], [640, 176]], lo: [[-80, 180], [100, 386], [460, 386], [640, 176]], dofLid: 2, dofLash: 2.6, lenUp: 66, nUp: 50,
+    globe(x){
+      gPut(x, gScleraTex(W, H, S, r, scl));
+      const bp = []; for(let i = 0; i < 10; i++){ const left = r() < .5, sx = left ? -10 + r() * 60 : 510 + r() * 60, sy = 90 + r() * 190, ta = left ? Math.PI + (r() - .5) * 1.2 : (r() - .5) * 1.2, tx = cx + Math.cos(ta) * R * 1.2, ty = cy + Math.sin(ta) * R * 1.2;
+        gVes(r, { x: sx, y: sy, a: Math.atan2(ty - sy, tx - sx), len: Math.hypot(tx - sx, ty - sy) * (.45 + r() * .4), w: 1.1 + r() * .9, wig: .3, steer: .07, tx, ty, taper: .75, branch: .2, depth: 2 }, bp); }
+      gVesPut(x, W, H, S, bp, .5, .13, 4);
+      const [fl, fx] = gLayer(W, H, S); fx.lineCap = "butt";
+      for(let a = 0; a < Math.PI * 2; a += .04){ fx.strokeStyle = `rgba(214,92,92,${wt(a)})`; fx.lineWidth = R * .34; fx.beginPath(); fx.arc(cx, cy, R * 1.17, a, a + .05); fx.stroke(); }
+      gPut(x, gBlur(fl, 12 * S), "multiply", .02 + g * .17);
+      const lp = [], n = Math.round(36 + g * 70);
+      for(let i = 0; i < n; i++){ const a = r() * Math.PI * 2; if(r() > wt(a)) continue; const r0 = R * (1.06 + r() * (.16 + g * .05));
+        gVes(r, { x: cx + Math.cos(a) * r0, y: cy + Math.sin(a) * r0, a: a + Math.PI + (r() - .5) * .8, len: (r0 - R * .995) * (1 + r() * .3), w: .4 + g * .2 + r() * .3, wig: .7, steer: .12, tx: cx, ty: cy, taper: .35, branch: .3, depth: 1 }, lp); }
+      if(g > .8) for(let i = 0; i < g * 22; i++){ const a = r() * Math.PI * 2; if(r() > wt(a)) continue; const rr = R * (1.03 + r() * .06); gVes(r, { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr, a: a + Math.PI / 2 * (r() < .5 ? 1 : -1), len: 8 + r() * 16, w: .45 + g * .14, wig: .7, steer: 0, taper: .3, branch: .2, depth: 1 }, lp); }
+      gVesPut(x, W, H, S, lp, .32 + g * .13, .08 + g * .1, 2.5, gVesCol, .9);
+      gShade(x, cx, cy, R * 1.3, R * 2.6, .28);
+      gPut(x, gBlur(gIrisTex(W, H, S, r, cx, cy, R, pal, .3 + r() * .07), .8 * S));
+      gCornea(x, W, H, S, r, cx, cy, R, scl);
+      gGloss(x, W, H, S, r, [40, 120, 520, 260], 10, .45);
+    } });
+  gFinish(x, W, H, S, r);
+}
+
+/* 3 Hornhautstippung: Fluoreszein im Kobaltblaulicht */
+function gpStain(x, W, H, S, g, r, o){
+  const cx = 280, cy = 184, R = 150, scl = "#efe9df", up = [[-80, 180], [90, 8], [470, 4], [640, 176]], lo = [[-80, 180], [100, 386], [460, 386], [640, 176]];
+  gEyeScene(x, W, H, S, r, { up, lo, dofLid: 2.4, dofLash: 2.6, lenUp: 60,
+    globe(x){ gPut(x, gScleraTex(W, H, S, r, scl)); const p = []; for(let i = 0; i < 8; i++){ const left = r() < .5; gVes(r, { x: left ? 10 + r() * 50 : 500 + r() * 60, y: 110 + r() * 150, a: left ? (r() - .5) : Math.PI + (r() - .5), len: 70 + r() * 60, w: 1.4, wig: .3, steer: 0, taper: .6, branch: .2, depth: 1 }, p); }
+      gVesPut(x, W, H, S, p, .5, .1); gShade(x, cx, cy, R * 1.3, R * 2.6, .3); gPut(x, gIrisTex(W, H, S, r, cx, cy, R, gIrisPal(r), .3)); gCornea(x, W, H, S, r, cx, cy, R, scl, 0); } });
+  // in Kobaltblau umfärben
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); const img = x.getImageData(0, 0, W, H), d = img.data;
+  for(let i = 0; i < d.length; i += 4){ const L = Math.pow((d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255, 1.35); d[i] = 4 + L * 26; d[i + 1] = 8 + L * 60; d[i + 2] = 20 + L * 175; }
+  x.putImageData(img, 0, 0); x.restore();
+  const ap = gAp(up, lo), [rl, rx] = gLayer(W, H, S); rx.fillStyle = "#cfe0ff"; rx.beginPath(); rx.ellipse(cx + R * .25, cy - R * .32, 7, 11, -.25, 0, 7); rx.fill(); gPut(x, gBlur(rl, 2 * S), "screen", .8); gPut(x, rl, "screen", .6);
+  // Tränenfilm und Meniskus
+  const [fl, fx] = gLayer(W, H, S); fx.save(); fx.clip(ap); fx.fillStyle = "rgba(40,170,70,.12)"; fx.beginPath(); fx.arc(cx, cy, R, 0, 7); fx.fill(); fx.strokeStyle = "rgba(100,225,100,.55)"; fx.lineWidth = 7; gCurve(fx, lo.map(p=>[p[0], p[1] - 1])); fx.stroke(); fx.restore();
+  gPut(x, gBlur(fl, 2.5 * S), "lighter", .75);
+  // Stippen
+  const N = Math.round(1.8 * g * g * g + 4.5 * g), ctr = o.ort === "oben" ? [cx, cy - R * .52] : o.ort === "zentral" ? [cx, cy] : [cx, cy + R * .5];
+  const sp = o.ort === "zentral" ? [R * .34, R * .3] : [R * .5, R * .22], K = 1 + Math.round(g * 1.2), cl = [];
+  for(let i = 0; i < K; i++) cl.push([ctr[0] + (r() - .5) * sp[0] * 1.5, ctr[1] + (r() - .5) * sp[1] * 1.3]);
+  const gs = ()=>{ let s = 0; for(let i = 0; i < 4; i++) s += r(); return (s - 2) / .58; }, inAp = (px, py)=>{ const t = (px + 80) / 720; return py > gBez(up, t)[1] + 8 && py < gBez(lo, t)[1] - 6; };
+  const [dl, dx] = gLayer(W, H, S); dx.fillStyle = "#c8ff7a"; let placed = 0, tries = 0;
+  while(placed < N && tries++ < N * 30){
+    const inCl = r() < .3 + g * .1, c = inCl ? cl[Math.floor(r() * K)] : ctr, s = inCl ? [R * (.06 + g * .025), R * (.05 + g * .02)] : sp;
+    const px = c[0] + gs() * s[0], py = c[1] + gs() * s[1];
+    if(Math.hypot(px - cx, py - cy) > R * .95 || !inAp(px, py)) continue;
+    dx.globalAlpha = .7 + r() * .3; dx.beginPath(); dx.arc(px, py, .7 + r() * 1.1, 0, 7); dx.fill(); placed++;
+  }
+  dx.globalAlpha = 1;
+  if(g > 2.7) for(let i = 0; i < Math.round((g - 2.5) * 3); i++){ const c = cl[i % K], ex = 5 + (g - 2.6) * 10 + r() * 6, ey = 3 + (g - 2.6) * 6 + r() * 3;
+    dx.fillStyle = "rgba(150,240,100,.1)"; dx.beginPath(); dx.ellipse(c[0], c[1], ex, ey, 0, 0, 7); dx.fill(); dx.fillStyle = "#c8ff7a";
+    for(let q = 0; q < ex * ey * .5; q++){ const a = r() * 6.3, rr = Math.sqrt(r()); dx.globalAlpha = .5 + r() * .5; dx.beginPath(); dx.arc(c[0] + Math.cos(a) * rr * ex, c[1] + Math.sin(a) * rr * ey, .6 + r() * .8, 0, 7); dx.fill(); } dx.globalAlpha = 1; }
+  gPut(x, gBlur(dl, 3.5 * S), "lighter", .55); gPut(x, gBlur(dl, 1.2 * S), "lighter", .7); gPut(x, gBlur(dl, .8 * S), "lighter", .55);
+  gFinish(x, W, H, S, r, .5, 6, .35);
+}
+
+/* 4 Neovaskularisation: Ausschnitt am oberen Limbus */
+function gpNeo(x, W, H, S, g, r, o){
+  const cx = 280, cy = 590, R = 455, scl = "#ede6dc", skin = gSkinPick(r);
+  gPut(x, gScleraTex(W, H, S, r, scl));
+  const cp = []; for(let i = 0; i < 12; i++) gVes(r, { x: r() * GW, y: 5 + r() * 80, a: (r() < .5 ? 0 : Math.PI) + (r() - .5) * 1.4, len: 80 + r() * 110, w: .9 + r() * 1.4, wig: .35, steer: 0, taper: .65, branch: .3, depth: 2 }, cp);
+  gVesPut(x, W, H, S, cp, .45, .12);
+  // Iris unscharf hinter der klaren Hornhaut
+  const [il, ilx] = gLayer(W, H, S); ilx.drawImage(gIrisTex(W, H, S, r, cx, cy, R * .985, gIrisPal(r), .3), 0, 0, GW, GH);
+  ilx.fillStyle = "rgba(128,128,128,.22)"; ilx.globalCompositeOperation = "source-atop"; ilx.fillRect(0, 0, GW, GH); gPut(x, gBlur(il, 5 * S));
+  gCornea(x, W, H, S, r, cx, cy, R, scl, 0);
+  const lp = []; for(let a = -Math.PI * .92; a < -Math.PI * .08; a += .01 + r() * .009){ const rr = R * (1.004 + r() * .018); gVes(r, { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr, a: a + Math.PI + (r() - .5) * .3, len: 4 + r() * 7, w: .5 + r() * .35, wig: .4, steer: 0, taper: .3, branch: 0 }, lp); }
+  gVesPut(x, W, H, S, lp, .28, .1, 2);
+  const nv = [], n = Math.round(g * 5.5 + (g > .3 ? 1 : 0));
+  for(let i = 0; i < n; i++){ const a = -Math.PI / 2 + (r() - .5) * 1.45, r0 = R * 1.012, len = 12 + g * 34 + r() * g * 14;
+    gVes(r, { x: cx + Math.cos(a) * r0, y: cy + Math.sin(a) * r0, a: a + Math.PI + (r() - .5) * .35, len, w: 1.1 + g * .22 + r() * .4, wig: .3, steer: .1, tx: cx, ty: cy, taper: .55, branch: .2 + g * .05, depth: 2, fan: .35 }, nv); }
+  if(g > 2.6){ const [hl, hx] = gLayer(W, H, S); hx.fillStyle = "#fff"; for(const p of nv){ const e = p[p.length - 1]; hx.beginPath(); hx.arc(e[0], e[1], 10 + r() * 12, 0, 7); hx.fill(); } gPut(x, gBlur(hl, 12 * S), "screen", (g - 2.6) * .14); }
+  gVesPut(x, W, H, S, nv, .85, .18, 2.5, w => w > 1.6 ? "#a8262c" : "#bd3a3a", .6);
+  gGloss(x, W, H, S, r, [20, 40, 540, 110], 8, .35);
+  const tg = x.createLinearGradient(0, 0, 0, 90); tg.addColorStop(0, "rgba(80,45,35,.55)"); tg.addColorStop(1, "rgba(80,45,35,0)"); x.save(); x.globalCompositeOperation = "multiply"; x.fillStyle = tg; x.fillRect(0, 0, GW, 90); x.restore();
+  gFinish(x, W, H, S, r);
+  gFlip(x, W, H, false, o.ort === "unten");
+}
+
+/* 5 Papilläre Konjunktivitis: ektropioniertes Oberlid */
+function gpPapil(x, W, H, S, g, r, o){
+  const skin = gSkinPick(r);
+  gPut(x, gBlur(gSkinTex(W, H, S, r, skin), 3.5 * S));
+  // Bulbus unten, unscharf
+  const [bl, bx] = gLayer(W, H, S), gp = new Path2D(); gp.ellipse(280, 440, 340, 196, 0, 0, Math.PI * 2); bx.save(); bx.clip(gp); bx.drawImage(gScleraTex(W, H, S, r, "#efe8de"), 0, 0, GW, GH);
+  const bp = []; for(let i = 0; i < 7; i++) gVes(r, { x: 40 + r() * 480, y: 250 + r() * 30, a: Math.PI / 2 + (r() - .5), len: 50 + r() * 40, w: 1.2, wig: .4, steer: 0, taper: .6, branch: .2, depth: 1 }, bp); gVesPut(bx, W, H, S, bp, .5, .12);
+  bx.drawImage(gIrisTex(W, H, S, r, 280, 465, 130, gIrisPal(r), .32), 0, 0, GW, GH); gCornea(bx, W, H, S, r, 280, 465, 130, "#efe8de"); bx.restore();
+  gPut(x, gBlur(bl, 4.5 * S));
+  // Tarsus (Lidinnenseite), leicht unregelmäßig
+  const j = ()=>(r() - .5) * 10, tp = new Path2D(); tp.moveTo(44, 96); tp.quadraticCurveTo(280, 56 + j(), 516, 96); tp.bezierCurveTo(534 + j(), 150, 522, 236 + j(), 432, 260 + j()); tp.quadraticCurveTo(280, 284 + j(), 128, 260 + j()); tp.bezierCurveTo(38, 236 + j(), 26 + j(), 150, 44, 96); tp.closePath();
+  const [shl, shx] = gLayer(W, H, S); shx.fillStyle = "#3a1d16"; shx.translate(0, 10); shx.fill(tp); gPut(x, gBlur(shl, 12 * S), "multiply", .5);
+  const s = [4, 5.5, 8.5, 13, 23], gi = Math.min(3, Math.floor(g)), sp = s[gi] + (s[gi + 1] - s[gi]) * (g - gi), rel = gCl((g - .4) / 1.5), base = gHex(gMix("#e89f95", "#c54446", g / 4));
+  const hs = sp, grid = new Map(), key = (i, j)=>i + "," + j;
+  if(rel > 0) for(let y = 40, row = 0; y < 295; y += sp * .866, row++) for(let xx = 20 + (row % 2) * sp / 2; xx < 545; xx += sp){
+    if(g > 2.4 && r() < .09) continue;
+    const c = [xx + (r() - .5) * sp * .62, y + (r() - .5) * sp * .62]; const k = key(Math.floor(c[0] / hs), Math.floor(c[1] / hs)); if(!grid.has(k)) grid.set(k, []); grid.get(k).push(c); }
+  const nT = gFbm(r, 34, 3), nV = gNoise(r, 2), nM = gNoise(r, 1), lxd = -.55, lyd = -.83, tuftA = gSm(1.7, 3.3, g) * .7, mg = gCl(1 - g / 1.7) * .85, flat = gSm(2.8, 3.8, g);
+  const tex = gPix(W, H, S, (px, py, out)=>{
+    let c0 = base[0], c1 = base[1], c2 = base[2]; const t = (nT(px, py) - .5) * 20 + (nV(px, py) - .5) * 6; c0 += t; c1 += t * .8; c2 += t * .8;
+    if(mg > 0){ const m = Math.pow(Math.max(0, Math.sin(px * .33 + nM(px * .08, py * .015) * 5)), 3) * mg * gSm(90, 125, py) * gSm(262, 215, py); c0 += (236 - c0) * m; c1 += (200 - c1) * m; c2 += (150 - c2) * m; }
+    if(rel > 0){
+      const gx = Math.floor(px / hs), gy = Math.floor(py / hs); let d1 = 1e9, d2 = 1e9, b = null, b2 = null;
+      for(let i = -1; i <= 1; i++) for(let j = -1; j <= 1; j++){ const L = grid.get(key(gx + i, gy + j)); if(!L) continue; for(const c of L){ const d = Math.hypot(px - c[0], py - c[1]); if(d < d1){ d2 = d1; b2 = b; d1 = d; b = c; } else if(d < d2){ d2 = d; b2 = c; } } }
+      if(b && b2){ const D = Math.hypot(b[0] - b2[0], b[1] - b2[1]) || 1, e = (d2 * d2 - d1 * d1) / (2 * D), nx = (b[0] - b2[0]) / D, ny = (b[1] - b2[1]) / D;
+        const rho = gCl(d1 / (d1 + e + .001)), pw = 2 + flat * 3, slope = pw * Math.pow(rho, pw - 1) * .6, ux = (px - b[0]) / (d1 || 1), uy = (py - b[1]) / (d1 || 1), lit = (ux * lxd + uy * lyd) * slope, h = 1 - Math.pow(rho, pw), cv = 1 - gSm(0, sp * .1, e);
+        const k = 1 + rel * (.22 * lit + .12 * (h - .6)); c0 *= k; c1 *= k; c2 *= k;
+        c0 += (105 - c0) * cv * .5 * rel; c1 += (22 - c1) * cv * .5 * rel; c2 += (30 - c2) * cv * .5 * rel;
+        const dx = (px - b[0]) / (sp * .55), dy = (py - b[1]) / (sp * .55), dd = Math.hypot(dx, dy), tf = Math.exp(-dd * dd / .05) * tuftA; c0 += (165 - c0) * tf * .5; c1 += (40 - c1) * tf * .5; c2 += (42 - c2) * tf * .5;
+        const spc = Math.pow(Math.max(0, lit / (1 + flat)), 3) * rel * .55 + Math.exp(-((dx - lxd * .35) ** 2 + (dy - lyd * .35) ** 2) / .012) * rel * .35; c0 += (255 - c0) * spc; c1 += (250 - c1) * spc; c2 += (250 - c2) * spc; }
+    }
+    out[0] = c0; out[1] = c1; out[2] = c2;
+  }, 25, 50, 540, 290);
+  const [tl, tx] = gLayer(W, H, S); tx.save(); tx.clip(tp); tx.drawImage(gBlur(tex, .7 * S), 0, 0, GW, GH);
+  const vis = gCl(1 - g / 2.1); if(vis > 0){ const vp = []; for(let i = 0; i < 26; i++){ gVes(r, { x: 50 + i * 18 + r() * 10, y: 86, a: Math.PI / 2 + (r() - .5) * .25, len: 130 + r() * 60, w: .8 + r() * .6, wig: .14, steer: 0, taper: .55, branch: .3, depth: 1, fan: .2 }, vp); } gVesPut(tx, W, H, S, vp, .55 * vis, .22 * vis, 3, ()=>"#a52f3c", 1); }
+  if(g > 3.4){ const [ml, mx] = gLayer(W, H, S); mx.strokeStyle = "#fff"; mx.lineWidth = 3; for(let i = 0; i < 3; i++){ mx.beginPath(); const y0 = 130 + r() * 90; mx.moveTo(90 + r() * 90, y0); mx.bezierCurveTo(200, y0 + (r() - .5) * 60, 330, y0 + (r() - .5) * 60, 440 + r() * 50, y0 + (r() - .5) * 40); mx.stroke(); } gPut(tx, gBlur(ml, 2.5 * S), "screen", .3); }
+  const eg = tx.createRadialGradient(280, 160, 100, 280, 175, 290); eg.addColorStop(0, "rgba(0,0,0,0)"); eg.addColorStop(1, "rgba(70,12,12,.55)"); tx.globalCompositeOperation = "multiply"; tx.fillStyle = eg; tx.fillRect(0, 0, GW, GH);
+  const hg = tx.createLinearGradient(0, 90, 0, 170); hg.addColorStop(0, "rgba(255,255,255,.18)"); hg.addColorStop(1, "rgba(255,255,255,0)"); tx.globalCompositeOperation = "screen"; tx.fillStyle = hg; tx.fillRect(0, 0, GW, GH); tx.restore();
+  gPut(x, gBlur(tl, 1 * S)); gPut(x, tl, "source-over", .55);
+  // Lidkante oben mit Wimpern, unscharf
+  const [ml, mlx] = gLayer(W, H, S); mlx.strokeStyle = gMix(skin, "#b9786a", .5); mlx.lineWidth = 13; mlx.lineCap = "round"; mlx.beginPath(); mlx.moveTo(40, 90); mlx.quadraticCurveTo(280, 50, 520, 90); mlx.stroke();
+  mlx.fillStyle = "rgba(240,225,200,.7)"; for(let i = 0; i < 26; i++){ const t = (i + .5) / 26; mlx.beginPath(); mlx.arc(60 + t * 440, 93 - Math.sin(t * Math.PI) * 30, 1, 0, 7); mlx.fill(); }
+  gPut(x, gBlur(ml, 1.8 * S)); gPut(x, gLashes(W, H, S, r, [[40, 86], [170, 56], [390, 56], [520, 86]], { n: 38, len: 60, up: true, w: 3, off: 3, spread: .9, curl: .14, t0: .02, t1: .98, soft: 3.6 }));
+  gGloss(x, W, H, S, r, [70, 110, 490, 250], 10 + g * 6, .5);
+  gFinish(x, W, H, S, r);
+}
+
+/* 6 Blepharitis: Lidrand des Oberlids, nah */
+function gpBleph(x, W, H, S, g, r, o){
+  const skin = gSkinPick(r), T = 15 + g * 5.5, ym = xx=>128 + 24 * Math.pow((xx - 280) / 280, 2);
+  // Bulbus unten, unscharf
+  const [bl, bx] = gLayer(W, H, S); bx.drawImage(gScleraTex(W, H, S, r, gMix("#eee7dc", "#eecfc8", g / 4 * .5)), 0, 0, GW, GH);
+  const bp = []; for(let i = 0; i < 10; i++) gVes(r, { x: r() * GW, y: 150 + r() * 40, a: Math.PI / 2 + (r() - .5), len: 60 + r() * 80, w: 1 + g * .3, wig: .4, steer: 0, taper: .6, branch: .2, depth: 1 }, bp); gVesPut(bx, W, H, S, bp, .45 + g * .08, .15);
+  bx.drawImage(gIrisTex(W, H, S, r, 280, 480, 200, gIrisPal(r), .3), 0, 0, GW, GH); gCornea(bx, W, H, S, r, 280, 480, 200, "#eee7dc");
+  const [ml0, mx0] = gLayer(W, H, S); mx0.strokeStyle = "#3a1a12"; mx0.lineWidth = 26; mx0.beginPath(); for(let xx = -10; xx <= 570; xx += 10) mx0.lineTo(xx, ym(xx) + T + 6); mx0.stroke(); gPut(bx, gBlur(ml0, 9 * S), "multiply", .55);
+  bx.strokeStyle = "rgba(255,255,255,.55)"; bx.lineWidth = 2; bx.beginPath(); for(let xx = -10; xx <= 570; xx += 10) bx.lineTo(xx, ym(xx) + T + 3); bx.stroke();
+  gPut(x, gBlur(bl, 3.5 * S));
+  // Haut mit Poren und Fältchen
+  const [ll, lx] = gLayer(W, H, S); lx.drawImage(gSkinTex(W, H, S, r, skin, g / 4 * .25), 0, 0, GW, GH);
+  const pn = gNoise(r, 1.6), pores = gPix(W, H, S, (px, py, out)=>{ const v = pn(px, py); out[0] = out[1] = out[2] = 255 - gSm(.8, .95, v) * 45; }, 0, 0, GW, 160); lx.save(); lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "multiply"; lx.globalAlpha = .4; lx.drawImage(pores, 0, 0); lx.restore();
+  const hl = lx.createLinearGradient(0, 70, 0, 150); hl.addColorStop(0, "rgba(255,240,230,0)"); hl.addColorStop(.7, "rgba(255,240,230,.18)"); hl.addColorStop(1, "rgba(120,60,45,.12)"); lx.fillStyle = hl; lx.fillRect(0, 0, GW, 160);
+  const eg = lx.createLinearGradient(0, 50, 0, 150); eg.addColorStop(0, "rgba(200,70,65,0)"); eg.addColorStop(1, `rgba(200,70,65,${g * .08})`); lx.fillStyle = eg; lx.fillRect(0, 0, GW, 160);
+  const lidP = new Path2D(); lidP.moveTo(-5, -5); lidP.lineTo(-5, ym(0) + T); for(let xx = 0; xx <= 560; xx += 14) lidP.lineTo(xx, ym(xx) + T); lidP.lineTo(565, -5); lidP.closePath();
+  lx.fillStyle = "#000"; lx.globalCompositeOperation = "destination-in"; lx.fill(lidP); lx.globalCompositeOperation = "source-over";
+  const mc = gMix("#cf9c88", "#c2433f", g / 4);
+  for(let xx = 0; xx <= 560; xx += 2){ const y0 = ym(xx), grd = lx.createLinearGradient(0, y0 - 6, 0, y0 + T); grd.addColorStop(0, gA(mc, 0)); grd.addColorStop(.22, gMix(mc, "#f2cfc2", .32)); grd.addColorStop(.5, mc); grd.addColorStop(.82, gMix(mc, "#8a2f2c", .3)); grd.addColorStop(1, gMix(mc, "#6e2422", .5)); lx.fillStyle = grd; lx.fillRect(xx, y0 - 6, 2.4, T + 6); }
+  if(g > 1.4){ const tp = []; for(let i = 0; i < (g - 1.2) * 10; i++){ const sx = r() * 560; gVes(r, { x: sx, y: ym(sx) + T * (.15 + r() * .65), a: (r() < .5 ? 0 : Math.PI) + (r() - .5) * .7, len: 16 + r() * 30, w: .6 + r() * .5, wig: 1, steer: 0, taper: .3, branch: .3, depth: 1 }, tp); } const [vl, vx] = gLayer(W, H, S); gDrawVes(vx, tp, ()=>"#9c1d27"); lx.save(); lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = "multiply"; lx.globalAlpha = .45 + g * .08; lx.drawImage(gBlur(vl, .7 * S), 0, 0); lx.restore(); }
+  for(let i = 0; i < 28; i++){ const xx = 12 + i * 20 + r() * 6, y0 = ym(xx) + T * .8; lx.fillStyle = "rgba(90,40,35,.5)"; lx.beginPath(); lx.ellipse(xx, y0, 1.6, 1.2, 0, 0, 7); lx.fill();
+    if(r() < (g - 1.2) / 3){ lx.fillStyle = "rgba(240,225,175,.85)"; lx.beginPath(); lx.ellipse(xx, y0, 2.3, 1.7, 0, 0, 7); lx.fill(); } }
+  gPut(x, gBlur(ll, .8 * S));
+  // Wimpern (gebogen, in Büscheln, mit Glanz) und Krusten
+  const [wl, wx] = gLayer(W, H, S), [kl, kx] = gLayer(W, H, S), nL = Math.round(50 - g * 3); let i = 0;
+  while(i < nL){ const clump = 1 + Math.floor(r() * 3), xx0 = 6 + (i + r() * .7) / nL * 548, tip = (r() - .5) * 40, mat = g > 3 && r() < (g - 3) * .8;
+    for(let k = 0; k < clump && i < nL; k++, i++){
+      const xx = xx0 + (r() - .5) * 7, y0 = ym(xx) + T * (.18 + r() * .14), dx = (xx - 280) / 700 + (r() - .5) * .22, len = 48 + r() * 50, curl = tip + (r() - .5) * 14 + (mat ? -tip * .6 : 0), sh = .5 + r() * .5;
+      wx.fillStyle = `rgba(${22 + sh * 14},${14 + sh * 10},${10 + sh * 6},.97)`; gLash(wx, xx, y0, dx, 1, len, curl, 3 + r() * .8);
+      wx.strokeStyle = "rgba(255,240,225,.22)"; wx.lineWidth = .6; wx.beginPath(); for(let q = 1; q < 8; q++){ const t = q / 10, u = 1 - t, ex = xx + dx * len - curl, ey = y0 + len, cx = xx + dx * len * .55, cy = y0 + len * .55; wx.lineTo(u * u * xx + 2 * u * t * cx + t * t * ex - .7, u * u * y0 + 2 * u * t * cy + t * t * ey); } wx.stroke();
+      if(r() < g / 4.4){ const cy = y0 + 5 + r() * 8, rx = 3.2 + g * .7 + r() * 1.5, cxx = xx + dx * (cy - y0); kx.fillStyle = `rgba(232,216,170,${.18 + g * .05})`; kx.beginPath(); kx.ellipse(cxx, cy, rx, 1.8 + g * .35, (r() - .5) * .3, 0, 7); kx.fill(); kx.strokeStyle = `rgba(245,235,205,${.22 + g * .05})`; kx.lineWidth = .8; kx.beginPath(); kx.ellipse(cxx, cy + .6, rx * .9, 1.4 + g * .3, (r() - .5) * .3, .2, 2.9); kx.stroke();
+        for(let q = 0; q < 2 + g; q++){ kx.fillStyle = `rgba(${222 + r() * 25},${200 + r() * 25},${145 + r() * 35},${.3 + r() * .3})`; kx.beginPath(); kx.ellipse(cxx + (r() - .5) * rx * 2, cy + (r() - .5) * 5, 1 + r() * 2, .7 + r() * 1.2, r() * 3, 0, 7); kx.fill(); } }
+      if(r() < g / 6) for(let q = 0; q < 1 + g; q++){ const t = .15 + r() * .6; kx.fillStyle = `rgba(236,222,178,${.45 + r() * .3})`; kx.beginPath(); kx.ellipse(xx + dx * len * t - curl * t * t, y0 + len * t, 1.2 + r() * 1.6, .8 + r(), r() * 3, 0, 7); kx.fill(); }
+    }
+    if(mat){ for(let q = 0; q < 5; q++){ kx.fillStyle = `rgba(${215 + r() * 25},${190 + r() * 25},${125 + r() * 30},${.35 + r() * .3})`; kx.beginPath(); kx.ellipse(xx0 + tip * .15 + (r() - .5) * 10, ym(xx0) + T * .3 + 16 + r() * 12, 3 + r() * 5, 2 + r() * 3, r() * 3, 0, 7); kx.fill(); } }
+  }
+  gPut(x, gBlur(wl, 1 * S)); gPut(x, gBlur(kl, .7 * S));
+  gFinish(x, W, H, S, r);
+}
+
+/* 7 Epitheliale Mikrozysten: Retroillumination */
+function gpCysts(x, W, H, S, g, r, o){
+  x.fillStyle = "#0b0604"; x.fillRect(0, 0, GW, GH);
+  const cx = 280, cy = 175, Rp = 162, pal = G_IRIS[1];
+  const [il, ilx] = gLayer(W, H, S); ilx.drawImage(gIrisTex(W, H, S, r, cx, cy, 330, pal, .49), 0, 0, GW, GH); gPut(x, gBlur(il, 2.5 * S), "source-over", .28);
+  const nF = gFbm(r, 46, 4), lx0 = cx - 40, ly0 = cy - 30, glow = gPix(W, H, S, (px, py, out)=>{ const d = Math.hypot(px - cx, py - cy) / Rp; if(d > 1.02){ out[3] = 0; return; }
+      const f = (nF(px, py) - .5), e = Math.hypot(px - lx0, py - ly0) / (Rp * 1.4), t = gCl(d * d * .55 + e * .45 + f * .3);
+      out[0] = 245 - t * 110 + f * 30; out[1] = 152 - t * 100 + f * 26; out[2] = 78 - t * 55 + f * 10; out[3] = 255 * gSm(1.02, .965, d); }, cx - Rp - 5, cy - Rp - 5, cx + Rp + 5, cy + Rp + 5);
+  gPut(x, gBlur(glow, .9 * S));
+  const N = Math.round(2.6 * g * g * g + 6 * g + (g > .2 ? 1 : 0)), [cl, c2] = gLayer(W, H, S);
+  for(let i = 0; i < N; i++){ const a = r() * Math.PI * 2, d = Math.sqrt(r()) * Rp * .94, px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d, rr = 1.1 + r() * 1.2;
+    c2.fillStyle = "rgba(255,236,196,.9)"; c2.beginPath(); c2.arc(px + rr * .3, py + rr * .3, rr, 0, 7); c2.fill();
+    c2.fillStyle = "rgba(80,24,8,.75)"; c2.beginPath(); c2.arc(px - rr * .45, py - rr * .45, rr * .75, 0, 7); c2.fill(); }
+  gPut(x, gBlur(cl, .8 * S), "source-over", .95);
+  const [hl, hx] = gLayer(W, H, S); hx.fillStyle = "#fff"; hx.beginPath(); hx.ellipse(cx + 75, cy - 92, 5, 8, -.4, 0, 7); hx.fill(); gPut(x, gBlur(hl, 2.5 * S), "screen", .7); gPut(x, hl, "screen", .5);
+  gFinish(x, W, H, S, r, .4, 7);
+}
+
+/* 8 Endothel-Polymegethismus: Spiegelmikroskopie */
+function gpPoly(x, W, H, S, g, r, o){
+  const sp = 24, hs = sp, grid = new Map(), key = (i, j)=>i + "," + j, add = p=>{ const k = key(Math.floor(p[0] / hs), Math.floor(p[1] / hs)); if(!grid.has(k)) grid.set(k, []); grid.get(k).push(p); };
+  const pts = [];
+  for(let y = -sp, row = 0; y < GH + sp; y += sp * .866, row++) for(let xx = -sp + (row % 2) * sp / 2; xx < GW + sp; xx += sp){
+    if(r() < .06 * g) continue; const j = sp * (.1 + .07 * g); pts.push([xx + (r() - .5) * 2 * j, y + (r() - .5) * 2 * j]);
+    if(r() < .055 * g) pts.push([xx + (r() - .5) * sp * .7, y + (r() - .5) * sp * .7]); }
+  const big = []; for(let i = 0; i < Math.round(g * g * 2.2); i++) big.push([r() * GW, r() * GH, sp * (.9 + g * .2 + r() * .4)]);
+  for(const p of pts){ let keep = true; for(const b of big){ const d = Math.hypot(p[0] - b[0], p[1] - b[1]); if(d < b[2]){ keep = false; break; } } if(keep) add(p); }
+  for(const b of big) add([b[0], b[1]]);
+  const nG = gNoise(r, 1.3), nB = gFbm(r, 70, 3), nC = gNoise(r, 6), cv = new Map(), band = (px, py)=>Math.exp(-Math.pow((py - 175 - (px - 280) * .3) / 125, 2));
+  const tex = gPix(W, H, S, (px, py, out)=>{
+    const gx = Math.floor(px / hs), gy = Math.floor(py / hs); let d1 = 1e9, d2 = 1e9, b = null, b2 = null;
+    for(let i = -2; i <= 2; i++) for(let j = -2; j <= 2; j++){ const L = grid.get(key(gx + i, gy + j)); if(!L) continue; for(const c of L){ const d = Math.hypot(px - c[0], py - c[1]); if(d < d1){ d2 = d1; b2 = b; d1 = d; b = c; } else if(d < d2){ d2 = d; b2 = c; } } }
+    if(b && !cv.has(b)) cv.set(b, (r() - .5) * .14);
+    const e = b2 ? gSm(.35, 1.7, (d2 * d2 - d1 * d1) / (2 * Math.hypot(b[0] - b2[0], b[1] - b2[1]))) : 1, v = (.58 + (b ? cv.get(b) : 0) + (nB(px, py) - .5) * .14 + (nC(px, py) - .5) * .08) * (.3 + .78 * e) + (nG(px, py) - .5) * .12;
+    const L = gCl(v * (.34 + .76 * band(px, py)), 0, 1.2) * 232; out[0] = L * 1.02 + 6; out[1] = L * .98 + 4; out[2] = L * .9;
+  });
+  gPut(x, gBlur(tex, 1.1 * S)); gPut(x, tex, "source-over", .45);
+  gFinish(x, W, H, S, r, .45, 16, 0);
+}
+
+/* Platzhalter und verzögertes Malen (nur sichtbare Bilder, eins pro Frame) */
+const gImg = (k, g, seed, o = {}, big)=>`<canvas class="gimg" width="${big ? 720 : 336}" height="${big ? 450 : 210}" data-k="${k}" data-gr="${g}" data-s="${seed}" data-o="${o.ort || ""}" data-e="${o.eye || ""}" role="img" aria-label="Übungsbild"></canvas>`;
+let gQueue = [], gBusy = false, gIO = null;
+function gPaint(cv){
+  if(cv.dataset.done) return; cv.dataset.done = "1";
+  const b = GRADING.find(z=>z.k === cv.dataset.k), x = b && g2d(cv); if(!x) return;
+  const W = cv.width, H = cv.height, S = W / GW, o = { ort: cv.dataset.o || b.ort[0], eye: cv.dataset.e || "R" };
+  if(b.k === "bul"){ o.flipX = (o.eye === "R") === (o.ort === "temporal"); o.nasal = o.ort === "nasal"; }
+  try { x.save(); x.setTransform(S, 0, 0, S, 0, 0); b.paint(x, W, H, S, +cv.dataset.gr, gRng(+cv.dataset.s * 7919 + 13), o); x.restore(); } catch(e){ console.warn("Grading-Bild", e); }
+}
+function gPump(){
+  if(gBusy) return; gBusy = true;
+  const next = window.requestAnimationFrame ? f=>window.requestAnimationFrame(f) : f=>setTimeout(f, 16);
+  const step = ()=>{ const cv = gQueue.shift(); if(!cv){ gBusy = false; return; } if(cv.isConnected) gPaint(cv); next(step); };
+  next(step);
+}
+function gPaintAll(root){
+  const list = [...root.querySelectorAll("canvas.gimg:not([data-done])")]; if(!list.length) return;
+  if("IntersectionObserver" in window){
+    if(!gIO) gIO = new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ gIO.unobserve(e.target); gQueue.push(e.target); gPump(); } }), { rootMargin: "250px" });
+    list.forEach(c=>gIO.observe(c));
+  } else { gQueue.push(...list); gPump(); }
 }
 const GRADES = ["normal", "sehr gering", "gering", "mäßig", "schwer"];
 const GRADING = [
-  { k: "bul", t: "Bindehautrötung (bulbär)", draw: gBulbar, view: "Diffuse Beleuchtung, geringe Vergrößerung", look: "Anzahl und Dicke der Gefäße, Farbe der Sklera", cause: "Reizung, Trockenheit, Sauerstoffmangel, Pflegemittel, Allergie, Infektion",
+  { k: "bul", paint: gpBulbar, t: "Bindehautrötung (bulbär)", view: "Diffuse Beleuchtung, geringe Vergrößerung", look: "Anzahl und Dicke der Gefäße, Farbe der Sklera", cause: "Reizung, Trockenheit, Sauerstoffmangel, Pflegemittel, Allergie, Infektion",
     st: ["wenige feine Gefäße, Sklera weiß", "etwas mehr Gefäße, Sklera noch weiß", "deutlich mehr und dickere Gefäße, Sklera leicht rosa", "viele dicke Gefäße, Sklera rosa", "dichtes Gefäßnetz, Sklera rot"], ort: ["temporal", "nasal"] },
-  { k: "lim", t: "Limbusrötung", draw: gLimbal, view: "Diffuse oder direkte Beleuchtung, mittlere Vergrößerung", look: "Rötung und Gefäße direkt am Limbus, ringsum oder in einem Bereich", cause: "Sauerstoffmangel, mechanische Reizung durch die Linse, Entzündung",
+  { k: "lim", paint: gpLimbal, t: "Limbusrötung", view: "Diffuse oder direkte Beleuchtung, mittlere Vergrößerung", look: "Rötung und Gefäße direkt am Limbus, ringsum oder in einem Bereich", cause: "Sauerstoffmangel, mechanische Reizung durch die Linse, Entzündung",
     st: ["kaum Gefäße am Limbus", "einzelne feine Gefäße", "schmaler roter Saum", "deutlicher roter Ring", "breiter, kräftig roter Ring"], ort: ["oben", "unten", "ringsum"] },
-  { k: "sta", t: "Hornhautstippung (Staining)", draw: gStain, view: "Fluoreszein, Kobaltblaufilter, Gelbfilter", look: "Anzahl, Größe und Ausdehnung der grünen Punkte, ob sie zusammenfließen", cause: "Austrocknung, Pflegemittel, mechanische Reizung, Sauerstoffmangel",
+  { k: "sta", paint: gpStain, t: "Hornhautstippung (Staining)", view: "Fluoreszein, Kobaltblaufilter, Gelbfilter", look: "Anzahl, Größe und Ausdehnung der grünen Punkte, ob sie zusammenfließen", cause: "Austrocknung, Pflegemittel, mechanische Reizung, Sauerstoffmangel",
     st: ["keine Stippen", "einzelne Pünktchen", "mehrere Pünktchen in einem Bereich", "viele Punkte, teils zusammenfließend", "großflächig, zusammenfließend"], ort: ["unten", "zentral", "oben"] },
-  { k: "neo", t: "Hornhaut-Neovaskularisation", draw: gNeo, view: "Direkte Beleuchtung oder Grünfilter, mittlere Vergrößerung", look: "Wie weit und wie viele Gefäße vom Limbus in die Hornhaut wachsen", cause: "Chronischer Sauerstoffmangel, Schlafen mit Linse, chronische Reizung",
+  { k: "neo", paint: gpNeo, t: "Hornhaut-Neovaskularisation", view: "Direkte Beleuchtung oder Grünfilter, mittlere Vergrößerung", look: "Wie weit und wie viele Gefäße vom Limbus in die Hornhaut wachsen", cause: "Chronischer Sauerstoffmangel, Schlafen mit Linse, chronische Reizung",
     st: ["keine Gefäße in der Hornhaut", "einzelne Gefäßschlingen knapp über dem Limbus", "mehrere Gefäße, etwas weiter hinein", "viele Gefäße, deutlich in die Hornhaut", "dichte Gefäße weit in die Hornhaut"], ort: ["oben", "unten"] },
-  { k: "pap", t: "Papilläre Konjunktivitis (Lidinnenseite)", draw: gPapil, view: "Oberlid ektropionieren, diffuse Beleuchtung, ggf. Fluoreszein", look: "Rötung der tarsalen Bindehaut und Größe der Papillen", cause: "Ablagerungen auf der Linse, mechanische Reizung, Allergie",
+  { k: "pap", paint: gpPapil, t: "Papilläre Konjunktivitis (Lidinnenseite)", view: "Oberlid ektropionieren, diffuse Beleuchtung, ggf. Fluoreszein", look: "Rötung der tarsalen Bindehaut und Größe der Papillen", cause: "Ablagerungen auf der Linse, mechanische Reizung, Allergie",
     st: ["glatt, feine Gefäße sichtbar", "samtige Oberfläche, Gefäße noch sichtbar", "kleine Papillen, Gefäße verdeckt", "deutliche Papillen, Fläche gerötet", "große Papillen (Riesenpapillen), stark gerötet"], ort: ["Oberlid"] },
-  { k: "ble", t: "Blepharitis (Lidrand)", draw: gBleph, view: "Diffuse Beleuchtung, geringe bis mittlere Vergrößerung", look: "Rötung und Schwellung des Lidrands, Krusten und Schuppen an den Wimpern", cause: "Bakterien, Meibom-Drüsen-Dysfunktion, Hauterkrankungen, Kosmetik",
+  { k: "ble", paint: gpBleph, t: "Blepharitis (Lidrand)", view: "Diffuse Beleuchtung, geringe bis mittlere Vergrößerung", look: "Rötung und Schwellung des Lidrands, Krusten und Schuppen an den Wimpern", cause: "Bakterien, Meibom-Drüsen-Dysfunktion, Hauterkrankungen, Kosmetik",
     st: ["Lidrand unauffällig", "leicht gerötet, einzelne Schüppchen", "gerötet, mehrere Krusten", "geschwollen, viele Krusten", "stark geschwollen und gerötet, Wimpern verklebt"], ort: ["Oberlid"] },
-  { k: "mik", t: "Epitheliale Mikrozysten", draw: gCysts, view: "Retroillumination, hohe Vergrößerung", look: "Anzahl der kleinen Pünktchen im Epithel", cause: "Chronischer Sauerstoffmangel, oft bei Tragen über Nacht",
+  { k: "mik", paint: gpCysts, t: "Epitheliale Mikrozysten", view: "Retroillumination, hohe Vergrößerung", look: "Anzahl der kleinen Pünktchen im Epithel", cause: "Chronischer Sauerstoffmangel, oft bei Tragen über Nacht",
     st: ["keine oder ganz vereinzelt", "wenige Mikrozysten", "einige Mikrozysten", "viele Mikrozysten", "sehr viele, dicht gestreut"], ort: ["zentral"] },
-  { k: "pol", t: "Endothel-Polymegethismus", draw: gPoly, view: "Spiegelnde Reflexion, hohe Vergrößerung", look: "Wie stark sich Größe und Form der Endothelzellen unterscheiden", cause: "Langjähriger Sauerstoffmangel, CO₂-Stau unter der Linse",
+  { k: "pol", paint: gpPoly, t: "Endothel-Polymegethismus", view: "Spiegelnde Reflexion, hohe Vergrößerung", look: "Wie stark sich Größe und Form der Endothelzellen unterscheiden", cause: "Langjähriger Sauerstoffmangel, CO₂-Stau unter der Linse",
     st: ["gleich große Sechsecke", "leichte Größenunterschiede", "deutliche Größenunterschiede", "stark unterschiedliche Zellen", "sehr unregelmäßiges Mosaik"], ort: ["zentral"] },
 ];
+GRADING.forEach(b=>{ b.draw = (g, seed, o, big)=>gImg(b.k, g, seed, o, big); });
 const gAct = g => g < 1.5 ? "keine Maßnahme" : g < 2.5 ? "Verlauf kontrollieren, Ursache klären" : "Handlungsbedarf: Tragepause bzw. Linse, Material oder Pflege ändern, ggf. Augenarzt";
 const gWord = g => GRADES[Math.min(4, Math.round(g))];
 let gTrain = { n: 0, ok: 0, cur: null };
@@ -1161,7 +1495,7 @@ function gradingView(){
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Kontaktlinsenlehre</button></div>
     <div class="qtitle">Kontaktlinsenlehre · Grading</div>
     <h1>Grading nach Efron</h1>
-    <p class="lead">Befunde in 5 Stufen von 0 bis 4 einstufen. Die Bilder sind vereinfachte, selbst gezeichnete Übungsbilder. Für die echte Dokumentation nimmst du die Efron-Tafel.</p>
+    <p class="lead">Befunde in 5 Stufen von 0 bis 4 einstufen. Die Übungsbilder werden im Gerät berechnet, mit echtem Gefäßverlauf, Licht und Unschärfe wie an der Spaltlampe. Es sind keine Fotos. Auch die Efron-Tafel selbst besteht aus gemalten Bildern. Für die echte Dokumentation nimmst du die Tafel.</p>
     <div class="glegend">${GRADES.map((w,i)=>`<span><b>${i}</b> ${w}</span>`).join("")}</div>
     <div class="tipbox"><b>So dokumentierst du richtig</b><ol style="margin:6px 0 0;padding-left:20px">
       <li>Skala nennen: Efron.</li><li>Auge (R/L) und Ort, z. B. temporal, oben, Oberlid.</li><li>Grad mit einer Nachkommastelle, z. B. 1,8. Feine Stufen zeigen Veränderungen früh.</li>
@@ -1172,6 +1506,7 @@ function gradingView(){
       <p class="small"><b>Untersuchung:</b> ${esc(b.view)}<br><b>Worauf achten:</b> ${esc(b.look)}<br><b>Typische Ursachen:</b> ${esc(b.cause)}</p></section>`).join("")}`;
   $("#back").onclick = ()=>fachView("Kontaktlinsenlehre");
   $("#gtrain").onclick = ()=>{ gTrain = { n: 0, ok: 0, cur: null }; gradingTrain(); };
+  gPaintAll(app);
   window.scrollTo(0,0);
 }
 function gradingTrain(){
@@ -1183,25 +1518,27 @@ function gradingTrain(){
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Grading</button><span class="count">${gTrain.n ? `${gTrain.ok} von ${gTrain.n} richtig` : "Training"}</span></div>
     <div class="qtitle">${esc(b.t)} · ${eye === "R" ? "rechtes" : "linkes"} Auge · ${esc(ort)}</div>
     <p class="q">Welchen Efron-Grad gibst du?</p>
-    <div class="gbig">${b.draw(g, seed)}</div>
+    <div class="gbig">${b.draw(g, seed, { ort, eye }, true)}</div>
     <div class="gchips">${steps.map(s=>`<button data-g="${s}">${String(s).replace(".", ",")}</button>`).join("")}</div>
     <div id="gfb"></div>`;
   $("#back").onclick = gradingView;
-  app.querySelectorAll("[data-g]").forEach(x=>x.onclick = ()=>gradingCheck(+x.dataset.g));
+  app.querySelectorAll("button[data-g]").forEach(x=>x.onclick = ()=>gradingCheck(+x.dataset.g));
+  gPaintAll(app);
   window.scrollTo(0,0);
 }
 function gradingCheck(pick){
   const c = gTrain.cur, b = GRADING.find(x=>x.k === c.k), ok = Math.abs(pick - c.g) <= .5;
   gTrain.n++; if(ok) gTrain.ok++;
-  app.querySelectorAll("[data-g]").forEach(x=>{ x.disabled = true; if(+x.dataset.g === pick) x.classList.add(ok ? "good" : "bad"); });
+  app.querySelectorAll("button[data-g]").forEach(x=>{ x.disabled = true; if(+x.dataset.g === pick) x.classList.add(ok ? "good" : "bad"); });
   const doc = `${c.eye}: ${b.t}, ${c.ort}, Efron ${String(c.g.toFixed(1)).replace(".", ",")} (${gWord(c.g)})`;
-  $("#gfb").innerHTML = `<div class="fb ${ok ? "ok" : "no"}" role="status"><strong>${ok ? "Passt." : "Daneben."} Das Bild ist gezeichnet als Grad ${String(c.g.toFixed(1)).replace(".", ",")} (${gWord(c.g)}).</strong>
+  $("#gfb").innerHTML = `<div class="fb ${ok ? "ok" : "no"}" role="status"><strong>${ok ? "Passt." : "Daneben."} Das Bild zeigt Grad ${String(c.g.toFixed(1)).replace(".", ",")} (${gWord(c.g)}).</strong>
       <p>Bis 0,5 Abweichung zählt als richtig, so groß ist der Unterschied auch zwischen zwei Untersuchern.</p></div>
     <div class="tipbox"><b>So dokumentierst du es</b><p style="margin:4px 0 0">${esc(doc)}<br><b>Bewertung:</b> ${esc(gAct(c.g))}</p></div>
     <p class="small" style="margin:12px 0 4px">Zum Vergleich die Stufen 0–4:</p>
     <div class="gstrip">${[0,1,2,3,4].map(i=>`<figure>${b.draw(i, 1000 + i)}<figcaption><b>${i}</b> ${esc(b.st[i])}</figcaption></figure>`).join("")}</div>
     <button class="primary" id="gnext">Nächstes Bild</button>`;
   $("#gnext").onclick = gradingTrain;
+  gPaintAll(app);
 }
 
 /* ------------------ Start ------------------ */
