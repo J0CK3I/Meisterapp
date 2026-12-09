@@ -910,7 +910,7 @@ function fachView(f){
     <h1>${esc(f)}</h1>
     <p class="lead">${s.done} von ${s.tests} Tests gemacht${s.avg !== null ? `, im Schnitt ${s.avg} %` : ""}. ${cardCounts(f).learned} von ${allCards().filter(c=>c.fach === f).length} Karteikarten gelernt.</p>
  <div class="row2"><button class="secondary" id="fcards" style="margin-top:0">Karteikarten nur aus ${esc(f)}</button></div>
-    ${f === "Biomedizin" ? `<button class="item tentry" id="bfgo"><span class="t"><span class="name">Befunde erkennen und dokumentieren</span><span class="meta">Nävus oder Melanom-Verdacht an Fundus, Iris und Bindehaut, mit Doku-Training</span></span><span class="badge b-open">Training</span></button>` : ""}
+    ${f === "Biomedizin" || f === "Kontaktlinsenlehre" ? `<button class="item tentry" id="bfgo"><span class="t"><span class="name">Befunde erkennen und dokumentieren</span><span class="meta">Nävus oder Melanom-Verdacht an Iris und Bindehaut, mit Doku-Training</span></span><span class="badge b-open">Training</span></button>` : ""}
     
     ${byPhase(l).map(g=>`<section class="subject"><h2>${esc(phaseName(g.p.k))}${phaseTag(g.p.k) ? ` <span class="ptag">${phaseTag(g.p.k)}</span>` : ""}</h2><p class="small" style="margin:-4px 0 8px">${esc(g.p.when)}</p>${g.items.map(c=>itemHtml(c)).join("")}</section>`).join("")}
   </section></div>`;
@@ -1756,89 +1756,62 @@ function simResult(){
   window.scrollTo(0,0);
 }
 
-/* ------------------ Befunde erkennen und dokumentieren: gezeichnete Beispiele (Nävus oder Melanom-Verdacht) ------------------ */
+/* ------------------ Befunde erkennen und dokumentieren: gezeichnete Beispiele (Nävus oder Melanom-Verdacht, vorderer Augenabschnitt) ------------------ */
 function bfRng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const bfR1 = v => Math.round(v * 10) / 10, bfDe = v => String(v).replace(".", ","), bfF = v => v.toFixed(1);
 let bfUid = 0, bfCur = null, bfStat = { n: 0, ok: 0 }, bfBack = null;
-const BF_LOC = { fun: "Fundus (Aderhaut)", iri: "Iris", bin: "Bindehaut" };
+const BF_LOC = { iri: "Iris", bin: "Bindehaut" };
 const BF_WARN = {
-  fun: { gr: "Durchmesser über 3 PD (≈ 5 mm)", hoehe: "erhaben", orange: "oranges Pigment", fl: "Flüssigkeit (seröse Abhebung)", nah: "Rand nahe an der Papille (bis ca. 3 mm)", form: "unregelmäßige Form", rand: "unscharfe Begrenzung", farbe: "ungleichmäßige Farbe" },
-  iri: { gr: "größer als 3 mm", hoehe: "erhaben", gef: "eigene Gefäße", pup: "Pupillenverziehung", ect: "Ectropion uveae", aus: "Pigmentaussaat", rand: "ausgefranster, unscharfer Rand", farbe: "ungleichmäßige Farbe" },
-  bin: { hoehe: "erhaben, knotig", feed: "Ernährungsgefäße", form: "unregelmäßige Form", rand: "unscharfe Begrenzung", farbe: "ungleichmäßige Farbe" },
+  iri: { gef: "eigene Gefäße im Herd", gr: "größer als 3 mm", hoehe: "erhaben", pup: "Pupillenverziehung", ect: "Ectropion uveae", aus: "Pigmentaussaat", rand: "ausgefranster, unscharfer Rand", farbe: "ungleichmäßige Farbe" },
+  bin: { feed: "erweiterte, geschlängelte Ernährungsgefäße", hoehe: "erhaben, knotig", form: "unregelmäßige Form", rand: "unscharfe Begrenzung", farbe: "ungleichmäßige Farbe" },
 };
+const BF_VES = { iri: "gef", bin: "feed" };
 function bfFields(loc){
-  const F = [];
-  if(loc === "fun"){
-    F.push({ k: "lage", t: "Lage zur Papille", o: ["oben temporal", "oben nasal", "unten temporal", "unten nasal"] });
-    F.push({ k: "abst", t: "Abstand Befundrand – Papillenrand", o: ["bis 2 PD (≤ 3 mm)", "über 2 PD"] });
-    F.push({ k: "gr", t: "Größe (größter Durchmesser, 1 PD ≈ 1,5 mm)", o: ["unter 1 PD", "1–3 PD", "über 3 PD"] });
-  } else {
-    F.push({ k: "lage", t: "Lage (Uhrzeit, so wie du auf das Auge schaust)", o: [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(h=>h + " Uhr"), clock: true });
-    if(loc === "bin") F.push({ k: "abst", t: "Abstand zum Limbus", o: ["limbusnah (bis 1 mm)", "limbusfern (über 2 mm)"] });
-    F.push({ k: "gr", t: "Größe (größter Durchmesser, Maßstab im Bild)", o: ["unter 3 mm", "3–5 mm", "über 5 mm"] });
-  }
+  const F = [{ k: "lage", t: "Lage (Uhrzeit, so wie du auf das Auge schaust)", o: [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(h=>h + " Uhr"), clock: true }];
+  if(loc === "bin") F.push({ k: "abst", t: "Abstand zum Limbus", o: ["limbusnah (bis 1 mm)", "limbusfern (über 2 mm)"] });
+  F.push({ k: "gr", t: "Größe (größter Durchmesser, Maßstab im Bild)", o: ["unter 3 mm", "3–5 mm", "über 5 mm"] });
   F.push({ k: "form", t: "Form", o: ["rund", "oval", "unregelmäßig"] });
   F.push({ k: "rand", t: "Begrenzung", o: ["scharf", "unscharf"] });
-  F.push({ k: "farbe", t: "Farbe", o: loc === "fun" ? ["einheitlich grau-braun", "einheitlich dunkel (schiefergrau)", "ungleichmäßig", "kaum pigmentiert"] : ["einheitlich hellbraun", "einheitlich dunkelbraun", "ungleichmäßig", "kaum pigmentiert"] });
+  F.push({ k: "farbe", t: "Farbe", o: ["einheitlich hellbraun", "einheitlich dunkelbraun", "ungleichmäßig", "kaum pigmentiert"] });
   F.push({ k: "hoehe", t: "Erhabenheit", o: ["flach", "erhaben"] });
-  F.push({ k: "bes", t: "Besonderheiten (mehrere möglich)", multi: true, o: (loc === "fun" ? ["Drusen", "Halo", "oranges Pigment", "Flüssigkeit"] : loc === "iri" ? ["eigene Gefäße", "Pupillenverziehung", "Ectropion uveae", "Pigmentaussaat"] : ["Zysten", "Ernährungsgefäße"]).concat("keine") });
+  F.push({ k: "bes", t: "Besonderheiten (mehrere möglich)", multi: true, o: (loc === "iri" ? ["eigene Gefäße im Herd", "Pupillenverziehung", "Ectropion uveae", "Pigmentaussaat"] : ["Zysten", "Ernährungsgefäße"]).concat("keine") });
   F.push({ k: "eins", t: "Einschätzung", o: ["keine Warnzeichen: Foto, Kontrolle", "Warnzeichen: zeitnah zum Augenarzt"] });
   return F;
 }
 /* Geometrie der Zeichnungen (viewBox 360 × 240) */
-const BF_G = { fun: { cx: 180, cy: 120, FR: 116, P: 24 }, iri: { cx: 180, cy: 122, R: 84 }, bin: { cx: 180, cy: 122, R: 62 } };
-const bfDisc = eye=>({ x: 180 + (eye === "R" ? 1 : -1) * 64, y: 116 });
+const BF_G = { iri: { cx: 180, cy: 122, R: 84 }, bin: { cx: 180, cy: 122, R: 62 } };
 const bfClock = (h, d, g)=>{ const t = h / 12 * Math.PI * 2; return [g.cx + Math.sin(t) * d, g.cy - Math.cos(t) * d]; };
 function bfMake(seed, forced){
   const r = bfRng(seed), pick = a=>a[Math.floor(r() * a.length)];
-  const c = Object.assign({ seed, loc: pick(["fun", "iri", "bin"]), sus: r() < .5, eye: r() < .5 ? "R" : "L" }, forced || {});
-  const pool = c.loc === "fun" ? ["gr", "hoehe", "orange", "fl", "nah", "form", "rand", "farbe"] : c.loc === "iri" ? ["gr", "hoehe", "gef", "pup", "ect", "aus", "rand", "farbe"] : ["hoehe", "feed", "form", "rand", "farbe"];
+  const c = Object.assign({ seed, loc: pick(["iri", "bin"]), sus: r() < .5, eye: r() < .5 ? "R" : "L" }, forced || {});
+  const pool = c.loc === "iri" ? ["gr", "hoehe", "pup", "ect", "aus", "rand", "farbe"] : ["hoehe", "form", "rand", "farbe"];
   let w = [];
   if(forced && forced.w) w = forced.w.slice();
-  else if(c.sus){ const k = 2 + Math.floor(r() * 3), p = pool.slice(); while(w.length < k && p.length) w.push(p.splice(Math.floor(r() * p.length), 1)[0]); }
+  else if(c.sus){ w.push(BF_VES[c.loc]); const k = 1 + Math.floor(r() * 3), p = pool.slice(); while(w.length < k + 1 && p.length) w.push(p.splice(Math.floor(r() * p.length), 1)[0]); }
   const has = x=>w.includes(x);
-  if(c.loc === "fun"){ c.gr = has("gr") ? 2 : (r() < .4 ? 0 : 1); c.size = [.6 + r() * .2, 1.5 + r() * 1, 3.4 + r() * .8][c.gr]; }
-  else if(c.loc === "iri"){ c.gr = has("gr") ? (r() < .55 ? 1 : 2) : 0; c.size = [1.7 + r() * .7, 3.6 + r() * .9, 5.6 + r() * .9][c.gr]; }
+  if(c.loc === "iri"){ c.gr = has("gr") ? (r() < .55 ? 1 : 2) : 0; c.size = [1.7 + r() * .7, 3.6 + r() * .9, 5.6 + r() * .9][c.gr]; }
   else { c.gr = r() < .3 ? 0 : r() < .75 ? 1 : 2; c.size = [1.7 + r() * .7, 3.6 + r() * .9, 5.6 + r() * 1.1][c.gr]; }
   c.form = has("form") ? 2 : (r() < .5 ? 0 : 1);
   c.rand = has("rand") ? 1 : 0;
   c.farbe = has("farbe") ? 2 : ((c.sus || c.loc === "bin") && r() < .15 ? 3 : (r() < .5 ? 0 : 1));
   c.hoehe = has("hoehe") ? 1 : 0;
   c.bes = [];
-  if(c.loc === "fun"){ if(!c.sus && r() < .55) c.bes.push(0); if(!c.sus && r() < .35) c.bes.push(1); if(has("orange")) c.bes.push(2); if(has("fl")) c.bes.push(3); }
   if(c.loc === "iri") ["gef", "pup", "ect", "aus"].forEach((x, i)=>{ if(has(x)) c.bes.push(i); });
-  if(c.loc === "bin"){ if(!c.sus && r() < .7) c.bes.push(0); if(has("feed")) c.bes.push(1); }
+  if(c.loc === "bin"){ if(!w.length && r() < .7) c.bes.push(0); if(has("feed")) c.bes.push(1); }
   c.rot = r() * Math.PI; c.shape = Array.from({ length: 5 }, (_, j)=>[(r() - .5) * (c.form === 2 ? .7 : .06) / (1 + j * .35), r() * 6.28]);
-  if(c.loc === "fun"){
-    const g = BF_G.fun, D = bfDisc(c.eye), tsign = c.eye === "R" ? -1 : 1;
-    let ok = false, tries = 0, gap = has("nah") ? .3 + r() * .8 : 2.6 + r() * .8, q = Math.floor(r() * 4);
-    while(!ok && tries++ < 60){
-      if(tries > 1 && tries % 6 === 1) q = Math.floor(r() * 4);
-      if(tries > 30 && !has("nah")) gap = 2.5;
-      if(tries > 45 && c.gr === 2) c.size = 3.3;
-      const phi = (.35 + r() * .8), hx = (q === 0 || q === 2) ? tsign : -tsign, vy = q < 2 ? -1 : 1, Lr = c.size * g.P / 2;
-      const d = g.P / 2 + gap * g.P + Lr, x = D.x + hx * Math.cos(phi) * d, y = D.y + vy * Math.sin(phi) * d;
-      if(Math.hypot(x - g.cx, y - g.cy) + Lr * .98 <= g.FR - 4){ ok = true; c.x = x; c.y = y; }
-    }
-    if(!ok){ gap = .5; w = w.includes("nah") ? w : w.concat("nah"); const d = g.P / 2 + gap * g.P + c.size * g.P / 2; c.x = D.x + tsign * Math.cos(.55) * d; c.y = D.y - Math.sin(.55) * d; q = 0; }
-    c.gap = Math.min(...bfPts(c, c.size * g.P / 2).map(p=>Math.hypot(p[0] - D.x, p[1] - D.y))) / g.P - .5;
-    c.lage = q; c.abst = c.gap > 2 ? 1 : 0;
-    if(c.abst === 0 && !w.includes("nah")) w = w.concat("nah");
-  } else {
-    const g = BF_G[c.loc], mm = c.loc === "iri" ? g.R * 2 / 12 : g.R * 2 / 12, Lr = c.size * mm / 2;
-    if(c.loc === "bin") c.abst = r() < .7 ? 0 : 1;
-    c.hour = pick(c.loc === "bin" ? (c.gr === 0 && c.abst === 0 ? [2, 3, 4, 8, 9, 10] : [3, 9]) : c.gr ? [2, 3, 4, 5, 6, 7, 8, 9, 10] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    c.lage = c.hour % 12;
-    let d;
-    if(c.loc === "iri"){ const rp = g.R * .32; d = (has("pup") || has("ect")) ? rp + Lr * .55 : Math.max(rp + Lr + 3, Math.min(g.R - Lr * .6, (rp + g.R) / 2 + 4)); }
-    else d = g.R + (c.abst ? 2.6 + r() * 1.2 : .1 + r() * .3) * mm + Lr;
-    [c.x, c.y] = bfClock(c.hour, d, g); c.mm = mm; c.rot = c.form === 1 ? Math.atan2(c.y - g.cy, c.x - g.cx) + Math.PI / 2 : c.rot;
-    if(c.loc === "bin"){ const want = (c.abst ? 2.6 + r() * 1.2 : .15 + r() * .35) * mm; for(let k = 0; k < 3; k++){ const gap = Math.min(...bfPts(c, Lr).map(p=>Math.hypot(p[0] - g.cx, p[1] - g.cy))) - g.R; d += want - gap; [c.x, c.y] = bfClock(c.hour, d, g); } c.limb = bfR1((Math.min(...bfPts(c, Lr).map(p=>Math.hypot(p[0] - g.cx, p[1] - g.cy))) - g.R) / mm); }
-  }
-  c.w = w; c.eins = c.w.length ? 1 : 0;
+  const g = BF_G[c.loc], mm = g.R * 2 / 12, Lr = c.size * mm / 2;
+  if(c.loc === "bin") c.abst = r() < .7 ? 0 : 1;
+  c.hour = pick(c.loc === "bin" ? (c.gr === 0 && c.abst === 0 ? [2, 3, 4, 8, 9, 10] : [3, 9]) : c.gr ? [2, 3, 4, 5, 6, 7, 8, 9, 10] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  c.lage = c.hour % 12;
+  let d;
+  if(c.loc === "iri"){ const rp = g.R * .32; d = (has("pup") || has("ect")) ? rp + Lr * .55 : Math.max(rp + Lr + 3, Math.min(g.R - Lr * .6, (rp + g.R) / 2 + 4)); }
+  else d = g.R + (c.abst ? 2.6 + r() * 1.2 : .1 + r() * .3) * mm + Lr;
+  [c.x, c.y] = bfClock(c.hour, d, g); c.mm = mm; c.rot = c.form === 1 ? Math.atan2(c.y - g.cy, c.x - g.cx) + Math.PI / 2 : c.rot;
+  if(c.loc === "bin"){ const want = (c.abst ? 2.6 + r() * 1.2 : .15 + r() * .35) * mm; for(let k = 0; k < 3; k++){ const gap = Math.min(...bfPts(c, Lr).map(p=>Math.hypot(p[0] - g.cx, p[1] - g.cy))) - g.R; d += want - gap; [c.x, c.y] = bfClock(c.hour, d, g); } c.limb = bfR1((Math.min(...bfPts(c, Lr).map(p=>Math.hypot(p[0] - g.cx, p[1] - g.cy))) - g.R) / mm); }
+  c.w = w; c.eins = w.length ? 1 : 0;
   return c;
 }
-/* unregelmäßiger Umriss: Polarform mit Oberschwingungen, größter Durchmesser = size */
+/* Umriss: Polarform mit Oberschwingungen, größter Durchmesser = size */
 function bfPts(c, R){
   const pts = [], n = 64, ry = c.form === 1 ? 1 / 1.65 : c.form === 2 ? .8 : 1; let mx = 0;
   for(let i = 0; i < n; i++){ const t = i / n * Math.PI * 2; let k = 1; c.shape.forEach(([a, ph], j)=>{ k += a * Math.sin((j + 2) * t + ph); }); const x = Math.cos(t) * k, y = Math.sin(t) * k * ry; pts.push([x, y]); mx = Math.max(mx, Math.hypot(x, y)); }
@@ -1847,7 +1820,14 @@ function bfPts(c, R){
 }
 const bfBlob = (c, R)=>"M" + bfPts(c, R).map(p=>`${bfF(p[0])},${bfF(p[1])}`).join(" L") + "Z";
 function bfInside(c, r, frac){ const a = r() * Math.PI * 2, d = Math.sqrt(r()) * frac; return [c.x + Math.cos(a) * d, c.y + Math.sin(a) * d]; }
-function bfLesion(c, id, R, pal, extra){
+/* geschlängeltes Gefäß von A nach B (Korkenzieher) */
+function bfWorm(r, x0, y0, x1, y1, amp, waves){
+  const n = 28, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, bend = (r() - .5) * L * .35, ph = r() * 6.28; let d = "";
+  for(let i = 0; i <= n; i++){ const t = i / n, s = Math.sin(t * Math.PI) * bend + Math.sin(t * waves * Math.PI * 2 + ph) * amp * (.6 + .4 * Math.sin(t * Math.PI)); d += (i ? " L" : "M") + `${bfF(x0 + dx * t + nx * s)},${bfF(y0 + dy * t + ny * s)}`; }
+  return d;
+}
+const bfVessel = (d, w, a = 1)=>`<path d="${d}" fill="none" stroke="#7d1418" stroke-width="${bfF(w + .8)}" stroke-linecap="round" stroke-linejoin="round" opacity="${a * .55}"/><path d="${d}" fill="none" stroke="#c8282c" stroke-width="${bfF(w)}" stroke-linecap="round" stroke-linejoin="round" opacity="${a}"/><path d="${d}" fill="none" stroke="#ff8a7a" stroke-width="${bfF(Math.max(.4, w * .28))}" stroke-linecap="round" opacity="${a * .55}"/>`;
+function bfLesion(c, id, R, pal, extra, over){
   const r = bfRng(c.seed * 31 + 7), path = bfBlob(c, R), col = pal[c.farbe];
   let s = "";
   if(c.hoehe) s += `<path d="${bfBlob(c, R * 1.04)}" fill="#000" opacity=".38" transform="translate(${bfF(R * .1)},${bfF(R * .14)})" filter="url(#bl${id})"/>`;
@@ -1856,50 +1836,21 @@ function bfLesion(c, id, R, pal, extra){
   fill += extra || "";
   if(c.hoehe) fill += `<path d="${path}" fill="url(#hl${id})"/>`;
   else fill += `<path d="${path}" fill="none" stroke="${pal[1]}" stroke-width=".8" opacity="${c.rand ? 0 : .35}"/>`;
-  s += `<g clip-path="url(#lc${id})"${c.rand ? ` filter="url(#bu${id})"` : ""}>${fill}</g>`;
+  s += `<g clip-path="url(#lc${id})"${c.rand ? ` filter="url(#bu${id})"` : ""}>${fill}</g>${over ? `<g clip-path="url(#lc${id})">${over}</g>` : ""}`;
   return { s, defs: `<clipPath id="lc${id}"><path d="${bfBlob(c, R * (c.rand ? 1.25 : 1))}"/></clipPath>
     <radialGradient id="hl${id}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></radialGradient>
     <filter id="bl${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${bfF(R * .12 + 1)}"/></filter>
     <filter id="bu${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${bfF(Math.max(1.6, R * .1))}"/></filter>` };
 }
-function bfFundus(c){
-  const id = ++bfUid, g = BF_G.fun, D = bfDisc(c.eye), t = c.eye === "R" ? -1 : 1, P = g.P, r = bfRng(c.seed * 13 + 3), R = c.size * P / 2;
-  const M = { x: D.x + t * 2.5 * P, y: D.y + 6 };
-  let tex = ""; for(let i = 0; i < 26; i++){ const a = r() * 6.28, d = Math.sqrt(r()) * g.FR; tex += `<circle cx="${bfF(g.cx + Math.cos(a) * d)}" cy="${bfF(g.cy + Math.sin(a) * d)}" r="${bfF(8 + r() * 14)}" fill="#b0532a" opacity=".13"/>`; }
-  const ves = (dir, up, wv, col, off)=>{ const y0 = D.y + up * 4 + off, ax = D.x + dir * 18, by = D.y + up * 44, cx2 = D.x + dir * 95, ex = D.x + dir * 170;
-    return `<path d="M${D.x},${y0} C${ax},${D.y + up * 30 + off} ${D.x + dir * 45},${by + off} ${cx2},${by - up * 2 + off} S${ex},${D.y + up * 30 + off} ${ex + dir * 20},${D.y + up * 8 + off}" fill="none" stroke="${col}" stroke-width="${wv}" stroke-linecap="round"/>`; };
-  const nas = (up, wv, col, off)=>`<path d="M${D.x},${D.y + up * 3 + off} C${D.x - t * 16},${D.y + up * 22 + off} ${D.x - t * 30},${D.y + up * 45 + off} ${D.x - t * 50},${D.y + up * 75 + off}" fill="none" stroke="${col}" stroke-width="${wv}" stroke-linecap="round"/>`;
-  let br = ""; for(let i = 0; i < 8; i++){ const up = i % 2 ? 1 : -1, x0 = D.x + t * (40 + r() * 90), y0 = D.y + up * (38 + r() * 12); br += `<path d="M${bfF(x0)},${bfF(y0)} q${bfF(t * (10 + r() * 20))},${bfF(up * (8 + r() * 25))} ${bfF(t * (18 + r() * 30))},${bfF(up * (20 + r() * 30))}" fill="none" stroke="${i % 3 ? "#a92a26" : "#8a1f22"}" stroke-width="1" stroke-linecap="round"/>`; }
-  const vessels = ves(t, -1, 2.6, "#8a1f22", 0) + ves(t, -1, 1.7, "#c2382e", 4) + ves(t, 1, 2.6, "#8a1f22", 0) + ves(t, 1, 1.7, "#c2382e", -4) + nas(-1, 2.2, "#8a1f22", 0) + nas(-1, 1.5, "#c2382e", 3) + nas(1, 2.2, "#8a1f22", 0) + nas(1, 1.5, "#c2382e", -3) + br;
-  let under = "", extra = "";
-  if(c.bes.includes(3)){ const s2 = Object.assign({}, c, { rand: 1 }); under += `<path d="${bfBlob(s2, R * 1.5)}" fill="#f6c69a" opacity=".55" filter="url(#fb${id})" transform="translate(0,${bfF(R * .25)})"/>`; }
-  if(c.bes.includes(1)) under += `<path d="${bfBlob(c, R * 1.28)}" fill="#f2c08c" opacity=".9" filter="url(#fh${id})"/>`;
-  if(c.bes.includes(0)) for(let i = 0; i < 6 + Math.floor(r() * 6); i++){ const [x, y] = bfInside(c, r, R * .7); extra += `<circle cx="${bfF(x)}" cy="${bfF(y)}" r="${bfF(1.1 + r() * 1.1)}" fill="#f4e4a2"/>`; }
-  if(c.bes.includes(2)) for(let i = 0; i < 7; i++){ const [x, y] = bfInside(c, r, R * .55); extra += `<ellipse cx="${bfF(x)}" cy="${bfF(y)}" rx="${bfF(2 + r() * 3.5)}" ry="${bfF(1.4 + r() * 2.4)}" fill="#e8781c" opacity=".95" transform="rotate(${Math.round(r() * 180)} ${bfF(x)} ${bfF(y)})"/>`; }
-  const L = bfLesion(c, id, R, ["#86796a", "#4c4642", "#6f6459", "#ecc996", "#3d3733", "#a08c70", "#5b5148"], extra);
-  return `<svg viewBox="0 0 360 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fundus, ${c.eye === "R" ? "rechtes" : "linkes"} Auge">
-    <defs><radialGradient id="fg${id}" cx="${bfF((M.x) / 3.6)}%" cy="50%" r="60%"><stop offset="0" stop-color="#e88a4a"/><stop offset=".55" stop-color="#dc7a3e"/><stop offset="1" stop-color="#a5441e"/></radialGradient>
-      <radialGradient id="mg${id}"><stop offset="0" stop-color="#7a2a14" stop-opacity=".6"/><stop offset="1" stop-color="#7a2a14" stop-opacity="0"/></radialGradient>
-      <radialGradient id="dg${id}"><stop offset="0" stop-color="#fdf0d2"/><stop offset=".5" stop-color="#f6d6a4"/><stop offset="1" stop-color="#e7b07a"/></radialGradient>
-      <clipPath id="fc${id}"><circle cx="${g.cx}" cy="${g.cy}" r="${g.FR}"/></clipPath>
-      <filter id="fb${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter><filter id="fh${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>${L.defs}</defs>
-    <rect width="360" height="240" fill="#0d0907"/>
-    <g clip-path="url(#fc${id})"><circle cx="${g.cx}" cy="${g.cy}" r="${g.FR}" fill="url(#fg${id})"/>${tex}
-      <circle cx="${bfF(M.x)}" cy="${bfF(M.y)}" r="${P * 1.1}" fill="url(#mg${id})"/><circle cx="${bfF(M.x)}" cy="${bfF(M.y)}" r="1.2" fill="#fff" opacity=".75"/>
-      ${under}${L.s}${vessels}
-      <circle cx="${D.x}" cy="${D.y}" r="${P / 2}" fill="url(#dg${id})"/><circle cx="${D.x + t * 1.5}" cy="${D.y}" r="${P / 4.4}" fill="#fff6e0" opacity=".85"/>
-      <circle cx="${g.cx}" cy="${g.cy}" r="${g.FR}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="8"/></g>
-    <text x="8" y="232" font-size="11" fill="#cbbfb3" font-family="sans-serif">${c.eye === "R" ? "R" : "L"}</text></svg>`;
-}
-function bfEye(c, g, irisCol, inner, over){
-  const id = ++bfUid, r = bfRng(c.seed * 17 + 5), ra = Math.atan2(c.y - g.cy, c.x - g.cx) + Math.PI;
-  let lash = ""; for(let i = 0; i < 30; i++){ const t = .06 + i / 30 * .88, x = (1 - t) * (1 - t) * 8 + 2 * (1 - t) * t * 180 + t * t * 352, y = (1 - t) * (1 - t) * 128 + 2 * (1 - t) * t * (c.loc === "bin" ? -18 : -40) + t * t * 122; lash += `<path d="M${bfF(x)},${bfF(y - 1)} q${bfF((t - .5) * 10)},-9 ${bfF((t - .5) * 16 + (r() - .5) * 4)},-${bfF(13 + r() * 5)}" stroke="#2c1f18" stroke-width="1.3" fill="none" stroke-linecap="round"/>`; }
+function bfEye(c, g, irisCol, inner){
+  const id = ++bfUid, r = bfRng(c.seed * 17 + 5), ra = Math.atan2(c.y - g.cy, c.x - g.cx) + Math.PI, uy = c.loc === "bin" ? -18 : -40, ly = c.loc === "bin" ? 262 : 286;
+  let lash = ""; for(let i = 0; i < 30; i++){ const t = .06 + i / 30 * .88, x = (1 - t) * (1 - t) * 8 + 2 * (1 - t) * t * 180 + t * t * 352, y = (1 - t) * (1 - t) * 128 + 2 * (1 - t) * t * uy + t * t * 122; lash += `<path d="M${bfF(x)},${bfF(y - 1)} q${bfF((t - .5) * 10)},-9 ${bfF((t - .5) * 16 + (r() - .5) * 4)},-${bfF(13 + r() * 5)}" stroke="#2c1f18" stroke-width="1.3" fill="none" stroke-linecap="round"/>`; }
   let fib = ""; for(let i = 0; i < 72; i++){ const a = i / 72 * Math.PI * 2 + r() * .04, r0 = g.R * .34, r1 = g.R * (.9 + r() * .08); fib += `<line x1="${bfF(g.cx + Math.cos(a) * r0)}" y1="${bfF(g.cy + Math.sin(a) * r0)}" x2="${bfF(g.cx + Math.cos(a) * r1)}" y2="${bfF(g.cy + Math.sin(a) * r1)}" stroke="${i % 2 ? "#ffffff" : "#1f2a33"}" stroke-opacity="${i % 2 ? .16 : .12}" stroke-width="${bfF(.8 + r() * 1.2)}"/>`; }
   let col = ""; for(let i = 0; i <= 40; i++){ const a = i / 40 * Math.PI * 2, rr = g.R * (.5 + (i % 2 ? .03 : -.02)); col += (i ? " L" : "M") + `${bfF(g.cx + Math.cos(a) * rr)},${bfF(g.cy + Math.sin(a) * rr)}`; }
   let scl = ""; for(let i = 0; i < 8; i++){ const left = i % 2, x0 = left ? 30 + r() * 40 : 290 + r() * 40, y0 = 100 + r() * 50; scl += `<path d="M${bfF(x0)},${bfF(y0)} q${bfF(left ? 25 : -25)},${bfF((r() - .5) * 20)} ${bfF(left ? 50 + r() * 25 : -50 - r() * 25)},${bfF((r() - .5) * 26)}" stroke="#d98b86" stroke-width=".8" fill="none" opacity=".8"/>`; }
   const mm = g.R * 2 / 12;
   return `<svg viewBox="0 0 360 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${BF_LOC[c.loc]}, ${c.eye === "R" ? "rechtes" : "linkes"} Auge">
-    <defs><clipPath id="ac${id}"><path d="M8,128 Q180,${c.loc === "bin" ? -18 : -40} 352,122 Q180,${c.loc === "bin" ? 262 : 286} 8,128Z"/></clipPath>
+    <defs><clipPath id="ac${id}"><path d="M8,128 Q180,${uy} 352,122 Q180,${ly} 8,128Z"/></clipPath>
       <radialGradient id="ig${id}"><stop offset=".3" stop-color="${irisCol[0]}"/><stop offset=".85" stop-color="${irisCol[1]}"/><stop offset="1" stop-color="${irisCol[2]}"/></radialGradient>
       <radialGradient id="sg${id}" cx="50%" cy="50%" r="60%"><stop offset=".5" stop-color="#f8f4ee"/><stop offset="1" stop-color="#e6d6cc"/></radialGradient>${inner.defs || ""}</defs>
     <rect width="360" height="240" fill="#e2b496"/>
@@ -1908,18 +1859,19 @@ function bfEye(c, g, irisCol, inner, over){
       ${inner.iris || ""}${inner.pupil || `<circle cx="${g.cx}" cy="${g.cy}" r="${bfF(g.R * .32)}" fill="#0b0b0c"/>`}${inner.top || ""}
       <circle cx="${g.cx}" cy="${g.cy}" r="${g.R + 1}" fill="none" stroke="#3b3f44" stroke-opacity=".35" stroke-width="3"/>
       <ellipse cx="${bfF(g.cx + Math.cos(ra) * g.R * .5)}" cy="${bfF(g.cy + Math.sin(ra) * g.R * .5)}" rx="${bfF(g.R * .06)}" ry="${bfF(g.R * .09)}" fill="#fff" opacity=".8"/></g>
-    <path d="M8,128 Q180,${c.loc === "bin" ? -18 : -40} 352,122" fill="none" stroke="#b07a62" stroke-width="5"/><path d="M8,128 Q180,${c.loc === "bin" ? 262 : 286} 352,122" fill="none" stroke="#c38c74" stroke-width="4"/>${lash}
-    <g font-family="sans-serif" font-size="10" fill="#4a3428"><line x1="296" y1="226" x2="${bfF(296 + 2 * mm)}" y2="226" stroke="#4a3428" stroke-width="2"/><text x="${bfF(296 + mm)}" y="219" text-anchor="middle">2 mm</text><text x="8" y="232" font-size="11">${c.eye}</text></g></svg>`;
+    <path d="M8,128 Q180,${uy} 352,122" fill="none" stroke="#b07a62" stroke-width="5"/><path d="M8,128 Q180,${ly} 352,122" fill="none" stroke="#c38c74" stroke-width="4"/>${lash}
+    <g font-family="sans-serif" font-size="10" fill="#4a3428" class="bfscale"><line x1="296" y1="226" x2="${bfF(296 + 2 * mm)}" y2="226" stroke="#4a3428" stroke-width="2"/><text x="${bfF(296 + mm)}" y="219" text-anchor="middle">2 mm</text><text x="8" y="232" font-size="11">${c.eye}</text></g></svg>`;
 }
 function bfIris(c){
   const g = BF_G.iri, r = bfRng(c.seed * 19 + 11), R = c.size * c.mm / 2, pal = ["#a8723f", "#4e2e1a", "#7e522f", "#d8c0a6", "#35200f", "#b98a5c", "#5c3a22"];
   const irisCol = [["#a3b7c4", "#6f8ba0", "#3b5263"], ["#b3bd8e", "#7f9160", "#455233"], ["#b8c0c4", "#8a979e", "#4b565c"]][Math.floor(r() * 3)];
-  let extra = "", iris = "", top = "", pupil = "";
+  let over = "", top = "", pupil = "";
   const rp = g.R * .32, a = Math.atan2(c.y - g.cy, c.x - g.cx);
-  if(c.bes.includes(0)) for(let i = 0; i < 4; i++){ const [x, y] = bfInside(c, r, R * .5); extra += `<path d="M${bfF(x)},${bfF(y)} q${bfF((r() - .5) * R)},${bfF((r() - .5) * R * .6)} ${bfF((r() - .5) * R * 1.2)},${bfF((r() - .5) * R)}" stroke="#c0392b" stroke-width="1" fill="none"/>`; }
-  const L = bfLesion(c, ++bfUid, R, pal, extra);
-  iris = `<g clip-path="url(#ia${bfUid})">${L.s}</g>`;
-  if(c.bes.includes(1)){ let d = ""; for(let i = 0; i <= 48; i++){ const t = i / 48 * Math.PI * 2; let da = Math.atan2(Math.sin(t - a), Math.cos(t - a)), k = 1 + .32 * Math.exp(-da * da / .18); d += (i ? " L" : "M") + `${bfF(g.cx + Math.cos(t) * rp * k)},${bfF(g.cy + Math.sin(t) * rp * k)}`; } pupil = `<path d="${d}Z" fill="#0b0b0c"/>`; }
+  if(c.bes.includes(0)){ const pts = bfPts(c, R * .98); for(let i = 0; i < 6; i++){ const p0 = pts[Math.floor(r() * pts.length)], [x1, y1] = bfInside(c, r, R * .45); over += bfVessel(bfWorm(r, p0[0], p0[1], x1, y1, 1.4, 3 + r() * 2), 1.2 + r() * .5);
+      const [x2, y2] = bfInside(c, r, R * .7); over += bfVessel(bfWorm(r, x1, y1, x2, y2, .9, 2), .7); } }
+  const L = bfLesion(c, ++bfUid, R, pal, "", over);
+  const iris = `<g clip-path="url(#ia${bfUid})">${L.s}</g>`;
+  if(c.bes.includes(1)){ let d = ""; for(let i = 0; i <= 48; i++){ const t = i / 48 * Math.PI * 2; const da = Math.atan2(Math.sin(t - a), Math.cos(t - a)), k = 1 + .32 * Math.exp(-da * da / .18); d += (i ? " L" : "M") + `${bfF(g.cx + Math.cos(t) * rp * k)},${bfF(g.cy + Math.sin(t) * rp * k)}`; } pupil = `<path d="${d}Z" fill="#0b0b0c"/>`; }
   if(c.bes.includes(2)){ const k = c.bes.includes(1) ? 1.3 : 1.02, p0 = [g.cx + Math.cos(a - .45) * rp * k, g.cy + Math.sin(a - .45) * rp * k], p1 = [g.cx + Math.cos(a + .45) * rp * k, g.cy + Math.sin(a + .45) * rp * k]; top += `<path d="M${bfF(p0[0])},${bfF(p0[1])} A${bfF(rp * k)},${bfF(rp * k)} 0 0 1 ${bfF(p1[0])},${bfF(p1[1])}" stroke="#3a2010" stroke-width="5" fill="none" stroke-linecap="round"/>`; }
   if(c.bes.includes(3)) for(let i = 0; i < 18; i++){ const aa = Math.PI / 2 + (r() - .5) * 2.2, d = rp + 6 + r() * (g.R - rp - 10); top += `<circle cx="${bfF(g.cx + Math.cos(aa) * d)}" cy="${bfF(g.cy + Math.sin(aa) * d)}" r="${bfF(.8 + r() * 1)}" fill="#3a2414" opacity=".9"/>`; }
   const defs = L.defs + `<clipPath id="ia${bfUid}"><path d="M${g.cx - g.R},${g.cy} a${g.R},${g.R} 0 1,0 ${g.R * 2},0 a${g.R},${g.R} 0 1,0 ${-g.R * 2},0 M${bfF(g.cx - rp)},${g.cy} a${bfF(rp)},${bfF(rp)} 0 1,1 ${bfF(rp * 2)},0 a${bfF(rp)},${bfF(rp)} 0 1,1 ${bfF(-rp * 2)},0" clip-rule="evenodd"/></clipPath>`;
@@ -1928,43 +1880,65 @@ function bfIris(c){
 function bfBin(c){
   const g = BF_G.bin, r = bfRng(c.seed * 23 + 17), R = c.size * c.mm / 2, pal = ["#a8723f", "#4e2e1a", "#7e522f", "#efc4ba", "#35200f", "#b98a5c", "#5c3a22"];
   const irisCol = [["#8e6a48", "#6a4a30", "#3a2817"], ["#a3b7c4", "#6f8ba0", "#3b5263"]][Math.floor(r() * 2)];
-  let extra = "", sclera = "";
+  const a = Math.atan2(c.y - g.cy, c.x - g.cx);
+  let extra = "", over = "", sclera = "";
   if(c.bes.includes(0)) for(let i = 0; i < 4 + Math.floor(r() * 4); i++){ const [x, y] = bfInside(c, r, R * .65), rr = 1.2 + r() * 1.8; extra += `<circle cx="${bfF(x)}" cy="${bfF(y)}" r="${bfF(rr)}" fill="#fff" fill-opacity=".55" stroke="#fff" stroke-opacity=".9" stroke-width=".6"/>`; }
-  if(c.bes.includes(1)){ const a = Math.atan2(c.y - g.cy, c.x - g.cx); for(let i = 0; i < 3; i++){ const aa = a + (r() - .5) * 1.1, x0 = c.x + Math.cos(aa) * (R + 70), y0 = c.y + Math.sin(aa) * (R + 60); sclera += `<path d="M${bfF(x0)},${bfF(y0)} C${bfF(x0 + (c.x - x0) * .3 + (r() - .5) * 20)},${bfF(y0 + (c.y - y0) * .3 + (r() - .5) * 20)} ${bfF(x0 + (c.x - x0) * .7 + (r() - .5) * 20)},${bfF(y0 + (c.y - y0) * .7 + (r() - .5) * 20)} ${bfF(c.x)},${bfF(c.y)}" stroke="#b3262b" stroke-width="${bfF(1.8 + r() * .8)}" fill="none" stroke-linecap="round"/>`; } }
-  const L = bfLesion(c, ++bfUid, R, pal, extra + (c.farbe === 3 ? `<path d="M${bfF(c.x - R * .6)},${bfF(c.y)} q${bfF(R * .5)},${bfF(-R * .4)} ${bfF(R * 1.2)},${bfF(R * .1)}" stroke="#d26a6a" stroke-width=".8" fill="none"/>` : ""));
+  if(c.bes.includes(1)){
+    const gid = ++bfUid;
+    sclera += `<radialGradient id="rf${gid}"><stop offset="0" stop-color="#e2585a" stop-opacity=".45"/><stop offset="1" stop-color="#e2585a" stop-opacity="0"/></radialGradient><circle cx="${bfF(c.x)}" cy="${bfF(c.y)}" r="${bfF(R * 2.1)}" fill="url(#rf${gid})"/>`;
+    const n = 4 + Math.floor(r() * 2), pts = bfPts(c, R * .95);
+    for(let i = 0; i < n; i++){ const aa = a + (r() - .5) * 1.6, dist = R + 55 + r() * 45, x0 = c.x + Math.cos(aa) * dist, y0 = c.y + Math.sin(aa) * dist * .8, e = pts.reduce((b, p)=>Math.hypot(p[0] - x0, p[1] - y0) < Math.hypot(b[0] - x0, b[1] - y0) ? p : b);
+      sclera += bfVessel(bfWorm(r, x0, y0, e[0], e[1], 2.2 + r() * 1.5, 2.5 + r() * 2), 2.4 + r() * 1.2);
+      const bx = x0 + (e[0] - x0) * .55, by = y0 + (e[1] - y0) * .55; sclera += bfVessel(bfWorm(r, bx, by, bx + (r() - .5) * 40, by + (r() - .5) * 30, 1.2, 1.5), 1);
+      const [x2, y2] = bfInside(c, r, R * .55); over += bfVessel(bfWorm(r, e[0], e[1], x2, y2, 1, 2), 1.3, .95); }
+  }
+  if(!c.bes.includes(1)){ const tx = -Math.sin(a), ty = Math.cos(a); for(const sgn of [-1, 1]){ const ox = c.x + tx * sgn * R * 1.6, oy = c.y + ty * sgn * R * 1.6; sclera += `<path d="${bfWorm(r, ox - Math.cos(a) * 45, oy - Math.sin(a) * 45, ox + Math.cos(a) * 55, oy + Math.sin(a) * 55, .8, 1.5)}" fill="none" stroke="#d27370" stroke-width=".9" stroke-linecap="round"/>`; } }
+  const L = bfLesion(c, ++bfUid, R, pal, extra + (c.farbe === 3 ? `<path d="M${bfF(c.x - R * .6)},${bfF(c.y)} q${bfF(R * .5)},${bfF(-R * .4)} ${bfF(R * 1.2)},${bfF(R * .1)}" stroke="#d26a6a" stroke-width=".8" fill="none"/>` : ""), over);
   return bfEye(c, g, irisCol, { defs: L.defs, sclera: sclera + L.s });
 }
-const bfDraw = c=>c.loc === "fun" ? bfFundus(c) : c.loc === "iri" ? bfIris(c) : bfBin(c);
+/* Zeichnung, optional als Lupen-Ausschnitt um den Befund */
+function bfDraw(c, zoom){
+  const svg = c.loc === "iri" ? bfIris(c) : bfBin(c);
+  if(!zoom) return svg;
+  const R = c.size * c.mm / 2, g = BF_G[c.loc], a = Math.atan2(c.y - g.cy, c.x - g.cx), w = Math.max(R * 5.5, 120), h = w * 2 / 3, sh = c.loc === "bin" ? R * 1.1 : 0;
+  const cx = c.x + Math.cos(a) * sh, cy = c.y + Math.sin(a) * sh;
+  return svg.replace('viewBox="0 0 360 240"', `viewBox="${bfF(cx - w / 2)} ${bfF(cy - h / 2)} ${bfF(w)} ${bfF(h)}"`).replace('class="bfscale"', 'class="bfscale" display="none"');
+}
 function bfSide(c){
-  if(c.loc === "fun") return "";
   const h = c.hour, nasR = h >= 1 && h <= 5, tmpR = h >= 7 && h <= 11, nas = c.eye === "R" ? nasR : tmpR, tmp = c.eye === "R" ? tmpR : nasR;
-  const v = h === 12 || h === 1 || h === 11 ? "oben " : h >= 5 && h <= 7 ? "unten " : "";
-  return h === 12 ? "oben" : h === 6 ? "unten" : (h === 2 || h === 10 ? "oben " : h === 4 || h === 8 ? "unten " : v) + (nas ? "nasal" : tmp ? "temporal" : "");
+  return h === 12 ? "oben" : h === 6 ? "unten" : (h <= 2 || h >= 10 ? "oben " : h >= 4 && h <= 8 ? "unten " : "") + (nas ? "nasal" : tmp ? "temporal" : "");
 }
 function bfDoc(c){
   const F = bfFields(c.loc), v = k=>F.find(f=>f.k === k).o[c[k]];
-  const lage = c.loc === "fun" ? `Fundus, ${v("lage")} der Papille, Rand ca. ${bfDe(bfR1(c.gap))} PD vom Papillenrand` : `${c.loc === "iri" ? "Iris" : "Bindehaut bulbär"}, ${c.hour} Uhr (${bfSide(c)})${c.loc === "bin" ? ", " + (c.abst ? `limbusfern (ca. ${bfDe(c.limb)} mm)` : "limbusnah") : ""}`;
+  const lage = `${c.loc === "iri" ? "Iris" : "Bindehaut bulbär"}, ${c.hour} Uhr (${bfSide(c)})${c.loc === "bin" ? ", " + (c.abst ? `limbusfern (ca. ${bfDe(c.limb)} mm)` : "limbusnah") : ""}`;
   const bes = c.bes.map(i=>F.find(f=>f.k === "bes").o[i]).join(", ");
-  return `${c.eye}: ${lage}; ca. ${bfDe(bfR1(c.size))} ${c.loc === "fun" ? "PD" : "mm"}; ${v("form")}, ${v("rand")} begrenzt, ${v("farbe")}, ${v("hoehe")}${bes ? "; " + bes : ""}.`;
+  return `${c.eye}: ${lage}; ca. ${bfDe(bfR1(c.size))} mm; ${v("form")}, ${v("rand")} begrenzt, ${v("farbe")}, ${v("hoehe")}${bes ? "; " + bes : ""}.`;
 }
 function bfAdvice(c){ return c.eins ? "Warnzeichen: Kunden informieren, ohne Diagnose zu stellen. Zeitnah zum Augenarzt schicken, Foto und Befund mitgeben." : "Keine Warnzeichen: Foto mit Datum als Ausgangsbefund, Kunden informieren, Kontrolle vereinbaren und den Befund beim nächsten Augenarztbesuch zeigen lassen. Bei Veränderung früher zum Augenarzt."; }
 function bfHome(){
   currentView = "befunde"; setTab("lernen");
   const ex = (loc, w, seedA, seedB)=>[bfMake(seedA, { loc, sus: false, eye: "R", w: [] }), bfMake(seedB, { loc, sus: true, eye: "R", w })];
-  const sets = [["fun", ex("fun", ["gr", "hoehe", "orange", "fl"], 11, 12)], ["iri", ex("iri", ["gr", "hoehe", "gef", "pup", "ect"], 21, 22)], ["bin", ex("bin", ["hoehe", "feed", "farbe"], 31, 32)]];
+  const sets = [["iri", ex("iri", ["gef", "gr", "hoehe", "pup", "ect"], 21, 22)], ["bin", ex("bin", ["feed", "hoehe", "farbe"], 31, 32)]];
   const tips = {
-    fun: ["klein (meist unter 5 mm), flach, scharf begrenzt, grau-braun", "Drusen oder ein heller Halo sprechen eher für Harmlosigkeit", "Warnzeichen: über 3 PD, erhaben, oranges Pigment, Flüssigkeit, nahe an der Papille, unscharf, Sehverschlechterung"],
-    iri: ["klein (unter 3 mm), flach, scharf begrenzt, Irisstruktur kaum gestört", "Warnzeichen: größer, erhaben, eigene Gefäße, Pupillenverziehung, Ectropion uveae, Pigmentaussaat, ausgefranster Rand, Blut in der Vorderkammer", "Lage unten (ca. 4 bis 9 Uhr) erhöht das Risiko"],
-    bin: ["flach, scharf begrenzt, verschieblich, meist limbusnah in der Lidspalte, oft seit der Jugend", "klare Zysten sind typisch für einen Nävus", "Warnzeichen: knotig erhaben, Ernährungsgefäße, Wachstum, ungewöhnliche Lage (Fornix, Lidinnenseite, Karunkel), flächige neue Pigmentierung im Erwachsenenalter"] };
+    iri: ["Nävus: klein (unter 3 mm), flach, scharf begrenzt, ohne eigene Gefäße, Irisstruktur kaum gestört", "Warnzeichen: eigene Gefäße im Herd, größer, erhaben, Pupillenverziehung, Ectropion uveae, Pigmentaussaat, ausgefranster Rand, Blut in der Vorderkammer", "Lage unten (ca. 4 bis 9 Uhr) erhöht das Risiko"],
+    bin: ["Nävus: flach, scharf begrenzt, verschieblich, meist limbusnah in der Lidspalte, oft seit der Jugend. Normale Gefäße ziehen vorbei", "Klare Zysten sind typisch für einen Nävus", "Warnzeichen: erweiterte, geschlängelte Ernährungsgefäße, die im Herd enden, knotig erhaben, Wachstum, ungewöhnliche Lage (Fornix, Lidinnenseite, Karunkel), neue flächige Pigmentierung im Erwachsenenalter"] };
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Zurück</button></div>
-    <div class="qtitle">Biomedizin · Befunde</div><h1>Befunde erkennen und dokumentieren</h1>
-    <p class="lead">Pigmentierte Befunde an Fundus, Iris und Bindehaut: eher harmloser Nävus oder Melanom-Verdacht? Die Bilder sind gezeichnet und zeigen typische Merkmale. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
+    <div class="qtitle">Vorderer Augenabschnitt · Befunde</div><h1>Befunde erkennen und dokumentieren</h1>
+    <p class="lead">Pigmentierte Befunde an Iris und Bindehaut: eher harmloser Nävus oder Melanom-Verdacht? Die Bilder sind gezeichnet und zeigen die typischen Merkmale. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
     <div class="tipbox"><b>Doku-Schema</b><ol style="margin:6px 0 0;padding-left:20px">
-      <li>Auge: R oder L</li><li>Ort und Lage: Uhrzeit (Iris, Bindehaut) bzw. Quadrant zur Papille (Fundus), Abstand zu Limbus bzw. Papille</li>
-      <li>Größe: größter Durchmesser in mm, am Fundus in Papillendurchmessern (1 PD ≈ 1,5 mm)</li><li>Form: rund, oval, unregelmäßig</li><li>Begrenzung: scharf oder unscharf</li>
-      <li>Farbe: einheitlich oder ungleichmäßig</li><li>Erhabenheit: flach oder erhaben</li><li>Besonderheiten: z. B. Drusen, Halo, oranges Pigment, Flüssigkeit, Gefäße, Zysten</li>
+      <li>Auge: R oder L</li><li>Ort und Lage: Uhrzeit, bei der Bindehaut auch Abstand zum Limbus</li>
+      <li>Größe: größter Durchmesser in mm</li><li>Form: rund, oval, unregelmäßig</li><li>Begrenzung: scharf oder unscharf</li>
+      <li>Farbe: einheitlich oder ungleichmäßig</li><li>Erhabenheit: flach oder erhaben</li><li>Besonderheiten: Gefäße, Zysten, Pupille, Pigmentaussaat</li>
       <li>Einschätzung und Vorgehen, Foto mit Datum</li></ol></div>
     <button class="primary" id="bftrain">Training: Befund dokumentieren</button>
+    <section class="bfsec"><h2>Wichtigstes Warnzeichen: die Blutversorgung</h2>
+      <p class="small">Lupen-Ausschnitte: links ein Nävus, rechts ein Melanom-Verdacht.</p>
+      ${sets.map(([loc, [a, b]])=>`<h3 class="bfh3">${esc(BF_LOC[loc])}</h3><div class="bfpair">
+        <figure>${bfDraw(a, true)}<figcaption><b>Nävus</b><br>${loc === "iri" ? "Keine eigenen Gefäße, die Irisstruktur ringsum ist normal." : "Normale, feine Bindehautgefäße ziehen am Herd vorbei und enden nicht in ihm."}</figcaption></figure>
+        <figure>${bfDraw(b, true)}<figcaption><b>Melanom-Verdacht</b><br>${loc === "iri" ? "Eigene, geschlängelte Gefäße laufen über den erhabenen Herd." : "Mehrere erweiterte, geschlängelte Ernährungsgefäße ziehen zum Herd und verzweigen sich darauf."}</figcaption></figure></div>`).join("")}
+      <div class="tipbox"><b>Gefäße gut sehen und dokumentieren</b><ul style="margin:6px 0 0;padding-left:20px">
+        <li>Grünfilter (rotfrei): Gefäße erscheinen dunkel und kontrastreich</li><li>Mittlere bis hohe Vergrößerung, diffus und fokal beleuchten</li>
+        <li>Notieren: Anzahl, Verlauf (woher, wohin), Kaliber im Vergleich zu den Nachbargefäßen, endet im Herd ja oder nein</li><li>Foto mit und ohne Grünfilter</li></ul></div></section>
     ${sets.map(([loc, [a, b]])=>`<section class="bfsec"><h2>${esc(BF_LOC[loc])}</h2><div class="bfpair">
       <figure>${bfDraw(a)}<figcaption><b>Eher harmlos (Nävus)</b><br>${esc(bfDoc(a))}</figcaption></figure>
       <figure>${bfDraw(b)}<figcaption><b>Warnzeichen (Melanom-Verdacht)</b><br>${esc(bfDoc(b))}</figcaption></figure></div>
@@ -1981,6 +1955,7 @@ function bfTrain(seed){
     <div class="qtitle">${c.eye === "R" ? "Rechtes" : "Linkes"} Auge · ${esc(BF_LOC[c.loc])}</div>
     <p class="q">Dokumentiere den Befund.</p>
     <div class="bfbig">${bfDraw(c)}</div>
+    <details class="bfzoom"><summary>Lupe: Ausschnitt vergrößern</summary>${bfDraw(c, true)}</details>
     <div id="bfform">${F.map(f=>`<div class="bfg" data-f="${f.k}"><div class="bft">${esc(f.t)}</div><div class="bfc${f.clock ? " clock" : ""}">${f.o.map((o, i)=>`<button data-v="${f.clock ? (i === 0 ? 12 : i) % 12 : i}">${esc(o)}</button>`).join("")}</div></div>`).join("")}</div>
     <button class="primary" id="bfcheck">Prüfen</button><div id="bffb"></div>`;
   $("#back").onclick = bfHome;
@@ -1992,7 +1967,7 @@ function bfTrain(seed){
   $("#bfcheck").onclick = bfCheck;
   window.scrollTo(0,0);
 }
-function bfTruth(c, f){ if(f.multi){ const last = f.o.length - 1; return c.bes.length ? c.bes.slice().sort() : [last]; } return f.k === "lage" && f.clock ? c.hour % 12 : c[f.k]; }
+function bfTruth(c, f){ if(f.multi){ const last = f.o.length - 1; return c.bes.length ? c.bes.slice().sort() : [last]; } return f.k === "lage" ? c.hour % 12 : c[f.k]; }
 function bfCheck(){
   const c = bfCur, F = bfFields(c.loc); let ok = 0;
   F.forEach(f=>{ const gr = app.querySelector(`.bfg[data-f="${f.k}"]`), t = bfTruth(c, f), p = c.pick[f.k];

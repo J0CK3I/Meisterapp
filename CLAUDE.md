@@ -80,7 +80,7 @@ test: testId (optional, zeigt „Test starten“)
 - Richtige Option immer an Position 0 (`a:0`), die App mischt. Frage-IDs global eindeutig (eigenes Präfix pro Test).
 - 15–40 Fragen pro Test, plausible Ablenker, kurze Erklärung, Zahlen mit Komma im Text.
 - Klausurtests heißen „Klausurtraining <Klausur>: <Fach>“.
-- Befunde-Training (Biomedizin, Nävus/Melanom-Verdacht, Doku-Schema): gezeichnete Bilder in `tools/src/app.js`, Abschnitt „Befunde erkennen und dokumentieren“ (`bfMake`, `bfDraw`, `bfFields`). Ein Lernbegleiter mit `tool: befunde` zeigt den Button zum Training.
+- Befunde-Training (Nävus/Melanom-Verdacht an Iris und Bindehaut, Doku-Schema, Blutversorgung als Hauptmerkmal): gezeichnete Bilder in `tools/src/app.js`, Abschnitt „Befunde erkennen und dokumentieren“ (`bfMake`, `bfDraw`, `bfFields`). Einstieg auf den Fachseiten Biomedizin und Kontaktlinsenlehre; ein Lernbegleiter mit `tool: befunde` zeigt ebenfalls den Button. Bisher nur vorderer Augenabschnitt, keine Netzhautbilder.
 - Fächer: Allgemeine Optik, Augenglasbestimmung, Biomedizin, Brillenanpassung, Brillenlehre, BWL, Fachliche Vorschriften, Kontaktlinsenlehre, Mathematik, Medizinische Terminologie, Physiologische Optik, Werkstoffkunde.
 
 ## Regeln
