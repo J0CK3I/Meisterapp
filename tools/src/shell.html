@@ -180,6 +180,26 @@ body.locked .help{display:none}
 .simmod .chipsel{margin-top:8px}
 .simmod .chipsel button{padding:6px 12px;min-height:40px}
 .simmod .chipsel button[disabled]{opacity:.5}
+/* Befunde erkennen und dokumentieren */
+.tentry{border:2px solid var(--accent)}
+.bfsec{margin:22px 0 8px}
+.bfpair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bfpair figure{margin:0}
+.bfpair svg,.bfbig svg{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line)}
+.bfpair figcaption{font-size:.82rem;line-height:1.35;color:var(--muted);margin-top:4px}
+.bfpair figcaption b{color:var(--ink)}
+@media (max-width:560px){.bfpair{grid-template-columns:1fr}}
+.bfbig{max-width:640px;margin:6px 0 10px}
+.bfg{margin:14px 0}
+.bft{font-weight:700;font-size:.92rem;margin-bottom:6px}
+.bfc{display:flex;flex-wrap:wrap;gap:6px}
+.bfc.clock{display:grid;grid-template-columns:repeat(6,1fr)}
+.bfc button{min-height:42px;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:.88rem;font-weight:600}
+.bfc button.on{border-color:var(--accent);background:var(--accent);color:#fff}
+.bfc button.good{background:var(--good-bg);border-color:var(--good);color:var(--ink)}
+.bfc button.bad{background:var(--bad-bg,#fde8e6);border-color:var(--bad);color:var(--ink)}
+.bfg.done.ok .bft::after{content:" ✓";color:var(--good)}
+.bfg.done.no .bft::after{content:" ✗";color:var(--bad)}
 </style>
 </head>
 <body>
