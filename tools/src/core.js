@@ -496,7 +496,9 @@ function question(){
   const {n, qs, i} = run, q = qs[i];
   let body;
   if(q.type === "mc"){
-    const order = shuffle(q.o.map((t,k)=>({t,k})));
+    /* x = weitere Ablenker: bei jedem Durchgang andere Auswahl */
+    const all = q.o.map((t,k)=>({t,k})), wrong = q.x && q.x.length ? shuffle(all.filter(o=>o.k !== q.a).concat(q.x.map((t,i)=>({t, k: 100 + i})))).slice(0, q.o.length - 1) : null;
+    const order = shuffle(wrong ? [all[q.a], ...wrong] : all);
     run.order = order; run.pick = null;
     body = `<div class="opts" role="group" aria-label="Antwortmöglichkeiten">${order.map((o,j)=>`<button class="opt" data-j="${j}" aria-pressed="false">${esc(o.t)}</button>`).join("")}${n.pre?`<button class="opt" data-j="-1" aria-pressed="false" style="color:var(--muted)">Weiß ich nicht</button>`:""}</div>`;
   } else if(q.type === "label"){
