@@ -30,5 +30,4 @@ for(const [k,nk] of mods)for(let v=0;v<=nk;v++){w.eval(`simRun=null;simStart(${J
  console.log("Simulation",w.eval(`simName(simMod("${k}"))`),"·",v?"Klausur "+v:"gemischt","|",n,"Fragen,",pts,"Punkte für",min,"Min →",d.querySelector(".score").textContent);}
 w.eval("simRun=null;saveSimRun();simHome();area='es2';home();stopSimTimer()");
 w.eval("openTab('klausuren')");d.querySelector('[data-kt="pk1-po"]').click();const v1=w.eval("currentView+'/'+location.hash");d.querySelector("#back").click();console.log("Bereich Klausuren:",v1,"→ zurück:",w.eval("currentView+'/'+location.hash"));
-w.eval("fachView('Kontaktlinsenlehre')");d.querySelector("#ggo").click();const gsv=d.querySelectorAll(".gcard canvas.gimg").length;d.querySelector("#gtrain").click();let gok=0;for(let i=0;i<20;i++){const c=w.eval("gTrain.cur.g");const pick=Math.min(4,Math.round(c*2)/2);d.querySelector(`[data-g="${pick}"]`).click();d.querySelector("#gnext").click();}console.log("Grading:",gsv,"Beispielbilder,","Training 20 Bilder →",w.eval("gTrain.ok"),"richtig");
 console.log("Fehler:",errs.length?errs:"keine");w.close();

@@ -80,7 +80,6 @@ test: testId (optional, zeigt „Test starten“)
 - Richtige Option immer an Position 0 (`a:0`), die App mischt. Frage-IDs global eindeutig (eigenes Präfix pro Test).
 - 15–40 Fragen pro Test, plausible Ablenker, kurze Erklärung, Zahlen mit Komma im Text.
 - Klausurtests heißen „Klausurtraining <Klausur>: <Fach>“.
-- Grading nach Efron (Kontaktlinsenlehre): Übungsbilder werden in `tools/src/app.js` berechnet (Canvas, Abschnitt „Grading nach Efron“, je Befund eine Funktion `gp…`). Keine Fotos oder fremden Bilder einbauen.
 - Fächer: Allgemeine Optik, Augenglasbestimmung, Biomedizin, Brillenanpassung, Brillenlehre, BWL, Fachliche Vorschriften, Kontaktlinsenlehre, Mathematik, Medizinische Terminologie, Physiologische Optik, Werkstoffkunde.
 
 ## Regeln
