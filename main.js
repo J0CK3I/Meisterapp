@@ -910,11 +910,13 @@ function fachView(f){
     <h1>${esc(f)}</h1>
     <p class="lead">${s.done} von ${s.tests} Tests gemacht${s.avg !== null ? `, im Schnitt ${s.avg} %` : ""}. ${cardCounts(f).learned} von ${allCards().filter(c=>c.fach === f).length} Karteikarten gelernt.</p>
     <div class="row2"><button class="secondary" id="fcards" style="margin-top:0">Karteikarten nur aus ${esc(f)}</button></div>
+    ${f === "Kontaktlinsenlehre" ? `<button class="item gentry" id="ggo"><span class="t"><span class="name">Grading nach Efron</span><span class="meta">Beispielbilder für 8 Befunde, Stufen 0–4, mit Doku-Training</span></span><span class="badge b-open">Bilder</span></button>` : ""}
     ${byPhase(l).map(g=>`<section class="subject"><h2>${esc(phaseName(g.p.k))}${phaseTag(g.p.k) ? ` <span class="ptag">${phaseTag(g.p.k)}</span>` : ""}</h2><p class="small" style="margin:-4px 0 8px">${esc(g.p.when)}</p>${g.items.map(c=>itemHtml(c)).join("")}</section>`).join("")}
   </section></div>`;
   bindSide();
   $("#back").onclick = lernenHome;
   $("#fcards").onclick = ()=>kartenStart({ fach: f });
+  if($("#ggo")) $("#ggo").onclick = gradingView;
   app.querySelectorAll("[data-ch]").forEach(b=>b.onclick = ()=>chapterView(b.dataset.ch));
   window.scrollTo(0,0);
 }
@@ -1749,6 +1751,173 @@ function simResult(){
   $("#back").onclick = ()=>{ simRun = null; saveSimRun(); simHome(); };
   $("#simagain").onclick = ()=>{ simRun = null; saveSimRun(); simHome(); };
   window.scrollTo(0,0);
+}
+
+/* ------------------ Grading nach Efron: eigene Schemazeichnungen, Beispiele und Doku-Training ------------------ */
+/* Die Bilder sind vereinfachte, selbst gezeichnete Schemata (SVG), keine Kopie der Efron-Tafeln. */
+function gRng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let gUid = 0;
+const gMix = (a, b, t)=>{ const h = s=>[1,3,5].map(i=>parseInt(s.slice(i, i + 2), 16)); const A = h(a), B = h(b); return "#" + A.map((v,i)=>Math.round(v + (B[i] - v) * Math.max(0, Math.min(1, t))).toString(16).padStart(2, "0")).join(""); };
+const gF = v => v.toFixed(1);
+const EYE = { cx: 120, cy: 75, ri: 36 };
+/* Augenausschnitt: Lidhaut, Lidspalte (Clip), Sklera; inner() malt in die Lidspalte, top() darüber */
+function gEye(id, sclera, inner, top, irisCol){
+  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img">
+    <defs><clipPath id="c${id}"><path d="M8,75 Q120,-12 232,75 Q120,160 8,75Z"/></clipPath>
+      <radialGradient id="i${id}"><stop offset="0" stop-color="${irisCol || "#6b8fa8"}"/><stop offset="1" stop-color="${gMix(irisCol || "#6b8fa8", "#1d2b36", .55)}"/></radialGradient></defs>
+    <rect width="240" height="150" fill="#e6c2a3"/>
+    <g clip-path="url(#c${id})"><rect width="240" height="150" fill="${sclera}"/>${inner || ""}
+      <circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri}" fill="url(#i${id})" stroke="#6e5a4c" stroke-width="1.6"/>
+      <circle cx="${EYE.cx}" cy="${EYE.cy}" r="13" fill="#111"/>${top || ""}
+      <ellipse cx="${EYE.cx + 12}" cy="${EYE.cy - 14}" rx="6" ry="3.5" fill="#fff" opacity=".75"/></g>
+    <path d="M8,75 Q120,-12 232,75" fill="none" stroke="#b88a6b" stroke-width="3"/><path d="M8,75 Q120,160 232,75" fill="none" stroke="#c99878" stroke-width="2"/></svg>`;
+}
+/* geschlängelte Linie von (x,y) Richtung (tx,ty) */
+function gVessel(r, x, y, tx, ty, steps, wig){
+  let d = `M${gF(x)},${gF(y)}`;
+  for(let i = 1; i <= steps; i++){ const t = i / steps; d += ` L${gF(x + (tx - x) * t + (r() - .5) * wig)},${gF(y + (ty - y) * t + (r() - .5) * wig)}`; }
+  return d;
+}
+function gBulbar(g, seed){
+  const r = gRng(seed), n = Math.round(5 + g * 7); let v = "";
+  for(let i = 0; i < n; i++){
+    const left = r() < .5, x = left ? 10 + r() * 40 : 190 + r() * 40, y = 40 + r() * 70;
+    const ang = Math.atan2(y - EYE.cy, x - EYE.cx), stop = EYE.ri + 6 + r() * 10;
+    const tx = EYE.cx + Math.cos(ang) * stop, ty = EYE.cy + Math.sin(ang) * stop * .8;
+    const w = .45 + g * .32 + r() * .35, col = `hsl(${356 - g * 2},${50 + g * 9}%,${64 - g * 7}%)`;
+    v += `<path d="${gVessel(r, x, y, tx, ty, 6, 6)}" stroke="${col}" stroke-width="${gF(w)}" fill="none" opacity="${gF(.4 + g * .13)}" stroke-linecap="round"/>`;
+    if(g > 1 && r() < .6){ const bx = x + (tx - x) * .5, by = y + (ty - y) * .5; v += `<path d="${gVessel(r, bx, by, bx + (r() - .5) * 30, by + (r() - .5) * 26, 3, 4)}" stroke="${col}" stroke-width="${gF(w * .6)}" fill="none" opacity="${gF(.35 + g * .1)}"/>`; }
+  }
+  return gEye(++gUid, gMix("#f7f3ec", "#eea59a", g / 4 * .75), v);
+}
+function gLimbal(g, seed){
+  const r = gRng(seed); let v = `<circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri + 4}" fill="none" stroke="#d9534f" stroke-width="${gF(4 + g * 1.5)}" opacity="${gF(g * .13)}"/>`;
+  const n = Math.round(8 + g * 16);
+  for(let i = 0; i < n; i++){ const a = r() * Math.PI * 2, l = 2 + g * 2.6 + r() * 3, r0 = EYE.ri + 1;
+    v += `<path d="${gVessel(r, EYE.cx + Math.cos(a) * (r0 + l), EYE.cy + Math.sin(a) * (r0 + l), EYE.cx + Math.cos(a) * r0, EYE.cy + Math.sin(a) * r0, 3, 1.5)}" stroke="#c9302c" stroke-width="${gF(.4 + g * .22)}" fill="none" opacity="${gF(.35 + g * .14)}"/>`; }
+  for(let i = 0; i < 6; i++){ const x = r() < .5 ? 15 + r() * 30 : 195 + r() * 30, y = 50 + r() * 50; v += `<path d="${gVessel(r, x, y, EYE.cx + (x < 120 ? -60 : 60), y, 4, 5)}" stroke="#e48b86" stroke-width=".6" fill="none" opacity=".5"/>`; }
+  return gEye(++gUid, "#f6f1ea", v);
+}
+function gStain(g, seed){
+  const r = gRng(seed), n = Math.round(2.2 * g * g * g + 2 * g); let v = "";
+  for(let i = 0; i < n; i++){ let a = r() * Math.PI * 2, d = Math.sqrt(r()) * (EYE.ri - 3); const x = EYE.cx + Math.cos(a) * d, y = EYE.cy + Math.abs(Math.sin(a)) * d * (r() < .7 ? 1 : -1);
+    v += `<circle cx="${gF(x)}" cy="${gF(y)}" r="${gF(.7 + r() * .9)}" fill="#b8ff5e" opacity=".9"/>`; }
+  if(g > 2.6){ for(let i = 0; i < Math.round((g - 2.5) * 2); i++){ v += `<ellipse cx="${gF(EYE.cx - 12 + r() * 24)}" cy="${gF(EYE.cy + 10 + r() * 14)}" rx="${gF(5 + r() * 6)}" ry="${gF(3 + r() * 3)}" fill="#b8ff5e" opacity=".45"/>`; } }
+  const id = ++gUid;
+  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><defs><clipPath id="c${id}"><path d="M8,75 Q120,-12 232,75 Q120,160 8,75Z"/></clipPath></defs>
+    <rect width="240" height="150" fill="#0a1226"/><g clip-path="url(#c${id})"><rect width="240" height="150" fill="#11214a"/>
+    <circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri}" fill="#1c3a7a" stroke="#2c4f9c" stroke-width="1.5"/><circle cx="${EYE.cx}" cy="${EYE.cy}" r="13" fill="#0b1633"/>${v}</g>
+    <path d="M8,75 Q120,-12 232,75" fill="none" stroke="#1b2a52" stroke-width="3"/></svg>`;
+}
+function gNeo(g, seed){
+  const r = gRng(seed), n = Math.round(g * 5); let v = `<circle cx="${EYE.cx}" cy="${EYE.cy}" r="${EYE.ri + 3}" fill="none" stroke="#e07a74" stroke-width="5" opacity="${gF(.1 + g * .06)}"/>`;
+  for(let i = 0; i < n; i++){ const a = -Math.PI / 2 + (r() - .5) * 2.4, depth = 2 + g * 3.2 + r() * g * 1.5, r0 = EYE.ri + 3, r1 = EYE.ri - depth;
+    const p = (rr, da)=>`${gF(EYE.cx + Math.cos(a + da) * rr)},${gF(EYE.cy + Math.sin(a + da) * rr)}`;
+    v += `<path d="M${p(r0, -.03)} Q${p((r0 + r1) / 2, -.05)} ${p(r1, 0)} Q${p((r0 + r1) / 2, .05)} ${p(r0, .03)}" stroke="#c0392b" stroke-width="${gF(.5 + g * .15)}" fill="none" opacity=".85"/>`; }
+  return gEye(++gUid, "#f6f1ea", "", v);
+}
+function gPapil(g, seed){
+  const r = gRng(seed), size = [0, 1.2, 2.2, 3.6, 6][Math.round(g)] * (0.85 + (g % 1) * .3), base = gMix("#f2c4b8", "#d8574f", g / 4 * .8); let v = "";
+  if(g < 1.8){ for(let i = 0; i < 9; i++){ const y = 30 + i * 10 + r() * 4; v += `<path d="${gVessel(r, 25, y, 215, y + (r() - .5) * 10, 8, 3)}" stroke="#c0605a" stroke-width=".7" fill="none" opacity="${gF(.6 - g * .25)}"/>`; } }
+  if(size > 0){ const step = size * 2.3 + 1; for(let y = 28; y < 122; y += step) for(let x = 26 + ((y / step) % 2) * step / 2; x < 214; x += step){
+    const s = size * (.75 + r() * .5); v += `<circle cx="${gF(x + (r() - .5) * step * .3)}" cy="${gF(y + (r() - .5) * step * .3)}" r="${gF(s)}" fill="${gMix(base, "#fbe0da", .35)}" stroke="${gMix(base, "#7a1f1a", .45)}" stroke-width="${gF(.3 + g * .12)}"/>`; } }
+  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="240" height="150" fill="#e6c2a3"/>
+    <rect x="18" y="18" width="204" height="110" rx="26" fill="${base}"/>${v}
+    <path d="M20,128 Q120,140 220,128" stroke="#7a5642" stroke-width="3" fill="none"/>${Array.from({length: 14}, (_, i)=>`<path d="M${30 + i * 13},130 q2,9 6,14" stroke="#3b2a20" stroke-width="1.4" fill="none"/>`).join("")}</svg>`;
+}
+function gBleph(g, seed){
+  const r = gRng(seed), th = 4 + g * 1.6, red = gMix("#d9a58e", "#c9413a", g / 4); let v = "";
+  for(let i = 0; i < 22; i++){ const x = 14 + i * 9.8 + r() * 3; v += `<path d="M${gF(x)},${gF(78 + th)} q${gF(-3 + r() * 6)},20 ${gF(2 + r() * 6)},${gF(38 + r() * 10)}" stroke="#2b1d16" stroke-width="1.5" fill="none"/>`;
+    if(r() < g / 4.5){ v += `<ellipse cx="${gF(x + 1)}" cy="${gF(80 + th + r() * 10)}" rx="${gF(1.5 + g * .6)}" ry="${gF(1.2 + g * .4)}" fill="#e9d27a" stroke="#b39a3e" stroke-width=".5"/>`; } }
+  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="240" height="150" fill="#f3eee8"/>
+    <rect y="0" width="240" height="${gF(70 - g * 1.5)}" fill="${gMix("#e6c2a3", "#e2a08c", g / 4 * .6)}"/>
+    <rect y="${gF(70 - g * 1.5)}" width="240" height="${gF(8 + g * 1.5 + th)}" fill="${red}"/>${v}
+    <rect y="125" width="240" height="25" fill="#f7f3ec"/></svg>`;
+}
+function gCysts(g, seed){
+  const r = gRng(seed), n = Math.round(2.5 * g * g * g + 3 * g), id = ++gUid; let v = "";
+  for(let i = 0; i < n; i++){ const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 52, x = 120 + Math.cos(a) * d, y = 75 + Math.sin(a) * d * .8;
+    v += `<circle cx="${gF(x)}" cy="${gF(y)}" r="1.3" fill="#fff6d8"/><circle cx="${gF(x + .7)}" cy="${gF(y + .7)}" r="1.3" fill="#5a2a10" opacity=".55"/>`; }
+  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><defs><radialGradient id="r${id}"><stop offset="0" stop-color="#e08a3c"/><stop offset=".8" stop-color="#9c4a1a"/><stop offset="1" stop-color="#2a1208"/></radialGradient></defs>
+    <rect width="240" height="150" fill="#120a06"/><ellipse cx="120" cy="75" rx="70" ry="58" fill="url(#r${id})"/>${v}</svg>`;
+}
+function gPoly(g, seed){
+  const r = gRng(seed), s = 11, vary = g * .14; let v = "";
+  for(let row = -1; row < 13; row++) for(let col = -1; col < 18; col++){
+    const cx = col * s * 1.5 + 6, cy = row * s * 1.732 + (col % 2 ? s * .866 : 0);
+    const k = 1 + g * .04 + (r() - .5) * 2 * vary + (r() < g * .04 ? .7 : 0), jx = (r() - .5) * g * 2.2, jy = (r() - .5) * g * 2.2;
+    const pts = Array.from({length: 6}, (_, i)=>{ const a = Math.PI / 3 * i + (r() - .5) * vary * .6; return `${gF(cx + jx + Math.cos(a) * s * k)},${gF(cy + jy + Math.sin(a) * s * k)}`; }).join(" ");
+    v += `<polygon points="${pts}" fill="#d9d4cc" stroke="#3d3a36" stroke-width="1.1"/>`; }
+  return `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img"><rect width="240" height="150" fill="#d9d4cc"/>${v}</svg>`;
+}
+const GRADES = ["normal", "sehr gering", "gering", "mäßig", "schwer"];
+const GRADING = [
+  { k: "bul", t: "Bindehautrötung (bulbär)", draw: gBulbar, view: "Diffuse Beleuchtung, geringe Vergrößerung", look: "Anzahl und Dicke der Gefäße, Farbe der Sklera", cause: "Reizung, Trockenheit, Sauerstoffmangel, Pflegemittel, Allergie, Infektion",
+    st: ["wenige feine Gefäße, Sklera weiß", "etwas mehr Gefäße, Sklera noch weiß", "deutlich mehr und dickere Gefäße, Sklera leicht rosa", "viele dicke Gefäße, Sklera rosa", "dichtes Gefäßnetz, Sklera rot"], ort: ["temporal", "nasal"] },
+  { k: "lim", t: "Limbusrötung", draw: gLimbal, view: "Diffuse oder direkte Beleuchtung, mittlere Vergrößerung", look: "Rötung und Gefäße direkt am Limbus, ringsum oder in einem Bereich", cause: "Sauerstoffmangel, mechanische Reizung durch die Linse, Entzündung",
+    st: ["kaum Gefäße am Limbus", "einzelne feine Gefäße", "schmaler roter Saum", "deutlicher roter Ring", "breiter, kräftig roter Ring"], ort: ["oben", "unten", "ringsum"] },
+  { k: "sta", t: "Hornhautstippung (Staining)", draw: gStain, view: "Fluoreszein, Kobaltblaufilter, Gelbfilter", look: "Anzahl, Größe und Ausdehnung der grünen Punkte, ob sie zusammenfließen", cause: "Austrocknung, Pflegemittel, mechanische Reizung, Sauerstoffmangel",
+    st: ["keine Stippen", "einzelne Pünktchen", "mehrere Pünktchen in einem Bereich", "viele Punkte, teils zusammenfließend", "großflächig, zusammenfließend"], ort: ["unten", "zentral", "oben"] },
+  { k: "neo", t: "Hornhaut-Neovaskularisation", draw: gNeo, view: "Direkte Beleuchtung oder Grünfilter, mittlere Vergrößerung", look: "Wie weit und wie viele Gefäße vom Limbus in die Hornhaut wachsen", cause: "Chronischer Sauerstoffmangel, Schlafen mit Linse, chronische Reizung",
+    st: ["keine Gefäße in der Hornhaut", "einzelne Gefäßschlingen knapp über dem Limbus", "mehrere Gefäße, etwas weiter hinein", "viele Gefäße, deutlich in die Hornhaut", "dichte Gefäße weit in die Hornhaut"], ort: ["oben", "unten"] },
+  { k: "pap", t: "Papilläre Konjunktivitis (Lidinnenseite)", draw: gPapil, view: "Oberlid ektropionieren, diffuse Beleuchtung, ggf. Fluoreszein", look: "Rötung der tarsalen Bindehaut und Größe der Papillen", cause: "Ablagerungen auf der Linse, mechanische Reizung, Allergie",
+    st: ["glatt, feine Gefäße sichtbar", "samtige Oberfläche, Gefäße noch sichtbar", "kleine Papillen, Gefäße verdeckt", "deutliche Papillen, Fläche gerötet", "große Papillen (Riesenpapillen), stark gerötet"], ort: ["Oberlid"] },
+  { k: "ble", t: "Blepharitis (Lidrand)", draw: gBleph, view: "Diffuse Beleuchtung, geringe bis mittlere Vergrößerung", look: "Rötung und Schwellung des Lidrands, Krusten und Schuppen an den Wimpern", cause: "Bakterien, Meibom-Drüsen-Dysfunktion, Hauterkrankungen, Kosmetik",
+    st: ["Lidrand unauffällig", "leicht gerötet, einzelne Schüppchen", "gerötet, mehrere Krusten", "geschwollen, viele Krusten", "stark geschwollen und gerötet, Wimpern verklebt"], ort: ["Oberlid"] },
+  { k: "mik", t: "Epitheliale Mikrozysten", draw: gCysts, view: "Retroillumination, hohe Vergrößerung", look: "Anzahl der kleinen Pünktchen im Epithel", cause: "Chronischer Sauerstoffmangel, oft bei Tragen über Nacht",
+    st: ["keine oder ganz vereinzelt", "wenige Mikrozysten", "einige Mikrozysten", "viele Mikrozysten", "sehr viele, dicht gestreut"], ort: ["zentral"] },
+  { k: "pol", t: "Endothel-Polymegethismus", draw: gPoly, view: "Spiegelnde Reflexion, hohe Vergrößerung", look: "Wie stark sich Größe und Form der Endothelzellen unterscheiden", cause: "Langjähriger Sauerstoffmangel, CO₂-Stau unter der Linse",
+    st: ["gleich große Sechsecke", "leichte Größenunterschiede", "deutliche Größenunterschiede", "stark unterschiedliche Zellen", "sehr unregelmäßiges Mosaik"], ort: ["zentral"] },
+];
+const gAct = g => g < 1.5 ? "keine Maßnahme" : g < 2.5 ? "Verlauf kontrollieren, Ursache klären" : "Handlungsbedarf: Tragepause bzw. Linse, Material oder Pflege ändern, ggf. Augenarzt";
+const gWord = g => GRADES[Math.min(4, Math.round(g))];
+let gTrain = { n: 0, ok: 0, cur: null };
+function gradingView(){
+  currentView = "grading"; setTab("lernen");
+  app.innerHTML = `<div class="top"><button class="link" id="back">‹ Kontaktlinsenlehre</button></div>
+    <div class="qtitle">Kontaktlinsenlehre · Grading</div>
+    <h1>Grading nach Efron</h1>
+    <p class="lead">Befunde in 5 Stufen von 0 bis 4 einstufen. Die Bilder sind vereinfachte, selbst gezeichnete Übungsbilder. Für die echte Dokumentation nimmst du die Efron-Tafel.</p>
+    <div class="glegend">${GRADES.map((w,i)=>`<span><b>${i}</b> ${w}</span>`).join("")}</div>
+    <div class="tipbox"><b>So dokumentierst du richtig</b><ol style="margin:6px 0 0;padding-left:20px">
+      <li>Skala nennen: Efron.</li><li>Auge (R/L) und Ort, z. B. temporal, oben, Oberlid.</li><li>Grad mit einer Nachkommastelle, z. B. 1,8. Feine Stufen zeigen Veränderungen früh.</li>
+      <li>Normalbefunde auch dokumentieren, mit Datum, Linse und Tragezeit.</li><li>Bewerten: bis 1 normal, um 2 Verlauf kontrollieren, ab 3 handeln.</li></ol></div>
+    <button class="primary" id="gtrain">Training: Bilder graden und dokumentieren</button>
+    ${GRADING.map(b=>`<section class="gcard"><h2>${esc(b.t)}</h2>
+      <div class="gstrip">${[0,1,2,3,4].map(i=>`<figure>${b.draw(i, 1000 + i)}<figcaption><b>${i}</b> ${esc(b.st[i])}</figcaption></figure>`).join("")}</div>
+      <p class="small"><b>Untersuchung:</b> ${esc(b.view)}<br><b>Worauf achten:</b> ${esc(b.look)}<br><b>Typische Ursachen:</b> ${esc(b.cause)}</p></section>`).join("")}`;
+  $("#back").onclick = ()=>fachView("Kontaktlinsenlehre");
+  $("#gtrain").onclick = ()=>{ gTrain = { n: 0, ok: 0, cur: null }; gradingTrain(); };
+  window.scrollTo(0,0);
+}
+function gradingTrain(){
+  currentView = "gtrain"; setTab("lernen");
+  const b = GRADING[Math.floor(Math.random() * GRADING.length)], g = Math.round(Math.random() * 40) / 10, seed = Math.floor(Math.random() * 1e9);
+  const eye = Math.random() < .5 ? "R" : "L", ort = b.ort[Math.floor(Math.random() * b.ort.length)];
+  gTrain.cur = { k: b.k, g, seed, eye, ort };
+  const steps = [0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 4];
+  app.innerHTML = `<div class="top"><button class="link" id="back">‹ Grading</button><span class="count">${gTrain.n ? `${gTrain.ok} von ${gTrain.n} richtig` : "Training"}</span></div>
+    <div class="qtitle">${esc(b.t)} · ${eye === "R" ? "rechtes" : "linkes"} Auge · ${esc(ort)}</div>
+    <p class="q">Welchen Efron-Grad gibst du?</p>
+    <div class="gbig">${b.draw(g, seed)}</div>
+    <div class="gchips">${steps.map(s=>`<button data-g="${s}">${String(s).replace(".", ",")}</button>`).join("")}</div>
+    <div id="gfb"></div>`;
+  $("#back").onclick = gradingView;
+  app.querySelectorAll("[data-g]").forEach(x=>x.onclick = ()=>gradingCheck(+x.dataset.g));
+  window.scrollTo(0,0);
+}
+function gradingCheck(pick){
+  const c = gTrain.cur, b = GRADING.find(x=>x.k === c.k), ok = Math.abs(pick - c.g) <= .5;
+  gTrain.n++; if(ok) gTrain.ok++;
+  app.querySelectorAll("[data-g]").forEach(x=>{ x.disabled = true; if(+x.dataset.g === pick) x.classList.add(ok ? "good" : "bad"); });
+  const doc = `${c.eye}: ${b.t}, ${c.ort}, Efron ${String(c.g.toFixed(1)).replace(".", ",")} (${gWord(c.g)})`;
+  $("#gfb").innerHTML = `<div class="fb ${ok ? "ok" : "no"}" role="status"><strong>${ok ? "Passt." : "Daneben."} Das Bild ist gezeichnet als Grad ${String(c.g.toFixed(1)).replace(".", ",")} (${gWord(c.g)}).</strong>
+      <p>Bis 0,5 Abweichung zählt als richtig, so groß ist der Unterschied auch zwischen zwei Untersuchern.</p></div>
+    <div class="tipbox"><b>So dokumentierst du es</b><p style="margin:4px 0 0">${esc(doc)}<br><b>Bewertung:</b> ${esc(gAct(c.g))}</p></div>
+    <p class="small" style="margin:12px 0 4px">Zum Vergleich die Stufen 0–4:</p>
+    <div class="gstrip">${[0,1,2,3,4].map(i=>`<figure>${b.draw(i, 1000 + i)}<figcaption><b>${i}</b> ${esc(b.st[i])}</figcaption></figure>`).join("")}</div>
+    <button class="primary" id="gnext">Nächstes Bild</button>`;
+  $("#gnext").onclick = gradingTrain;
 }
 
 /* ------------------ Start ------------------ */

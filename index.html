@@ -305,6 +305,22 @@ body.locked .help{display:none}
 .simmod .chipsel{margin-top:8px}
 .simmod .chipsel button{padding:6px 12px;min-height:40px}
 .simmod .chipsel button[disabled]{opacity:.5}
+/* Grading nach Efron */
+.gentry{border:2px solid var(--accent)}
+.glegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 12px;font-size:.92rem}
+.glegend b{display:inline-block;min-width:1.4em;text-align:center;background:var(--accent);color:#fff;border-radius:6px;margin-right:4px}
+.gcard{margin:22px 0 8px}
+.gcard h2{margin-bottom:8px}
+.gstrip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;-webkit-overflow-scrolling:touch}
+.gstrip figure{flex:0 0 150px;margin:0;scroll-snap-align:start}
+.gstrip svg,.gbig svg{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line)}
+.gstrip figcaption{font-size:.82rem;line-height:1.3;margin-top:4px;color:var(--muted)}
+.gstrip figcaption b{color:var(--ink)}
+.gbig{max-width:520px;margin:6px 0 12px}
+.gchips{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.gchips button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:.9rem;padding:0}
+.gchips button.good{background:var(--good-bg);border-color:var(--good)}
+.gchips button.bad{background:var(--bad-bg,#fde8e6);border-color:var(--bad)}
 </style>
 </head>
 <body>
