@@ -2054,16 +2054,16 @@ function bfLageRe(c){
 const BF_T = {
   naevus_iris: { name: "Irisnävus", loc: "iri", pig: 1, sus: false, syn: ["naevus", "nevus", "naevi", "irisnaevus", "pigmentnaevus", "muttermal", "leberfleck"], sim: ["melanom_iris", "ephelis", "narbe"],
     merk: "Flacher, scharf begrenzter brauner Fleck auf der Iris, meist unter 3 mm, ohne eigene Gefäße. Die Irisstruktur ringsum ist normal.",
-    kp: c=>[[`Lage: Iris, ${c.hour} Uhr (${bfSide(c)})`, bfLageRe(c)], ["Größe in mm", BF_RE.mm], ["Merkmale, z. B. flach, scharf begrenzt, Farbe", /flach|scharf|begrenz|braun|rund|oval|einheitlich|pigment/], ["Keine Warnzeichen; Foto und Kontrolle", /kein|ohne|unauffaellig|harmlos|foto|kontroll|doku/]] },
+    kp: c=>[[`Lage: Iris, ${c.hour} Uhr (${bfSide(c)})`, bfLageRe(c)], [`Größe ca. ${bfDe(bfR1(c.size))} mm`, bfMmM(c.size)], ["Merkmale, z. B. flach, scharf begrenzt, Farbe", /flach|scharf|begrenz|braun|rund|oval|einheitlich|pigment/], ["Keine Warnzeichen; Foto und Kontrolle", bfVorgM(c, /keine warnzeichen|ohne warnzeichen|unauffaellig|harmlos|gutartig|kein verdacht/)]] },
   melanom_iris: { name: "Irismelanom-Verdacht", loc: "iri", pig: 1, sus: true, syn: ["melanom", "melanoma", "maligne", "boesartig", "tumor"], sim: ["naevus_iris", "ephelis", "narbe"],
     merk: "Pigmentherd mit Warnzeichen: eigene Gefäße im Herd, größer als 3 mm, erhaben, Pupillenverziehung, Ectropion uveae, Pigmentaussaat, unscharfer Rand, ungleichmäßige Farbe.",
-    kp: c=>[[`Lage: Iris, ${c.hour} Uhr (${bfSide(c)})`, bfLageRe(c)], ["Größe in mm", BF_RE.mm], [`Warnzeichen: ${c.w.map(k=>BF_WARN.iri[k]).join(", ")}`, /gefaess|erhaben|pupill|ectropion|ektropium|aussaat|unscharf|ausgefranst|ungleich|knotig|prominent|gross/], ["Vorgehen: zeitnah zum Augenarzt, Foto und Befund mitgeben", BF_RE.arzt]] },
+    kp: c=>[[`Lage: Iris, ${c.hour} Uhr (${bfSide(c)})`, bfLageRe(c)], [`Größe ca. ${bfDe(bfR1(c.size))} mm`, bfMmM(c.size)], [`Warnzeichen: ${c.w.map(k=>BF_WARN.iri[k]).join(", ")}`, /gefaess|erhaben|pupill|ectropion|ektropium|aussaat|unscharf|ausgefranst|ungleich|knotig|prominent|gross/], ["Vorgehen: zeitnah zum Augenarzt, Foto und Befund mitgeben", bfVorgM(c, BF_RE.arzt)]] },
   naevus_bh: { name: "Bindehautnävus", loc: "bin", pig: 1, sus: false, syn: ["naevus", "nevus", "naevi", "bindehautnaevus", "konjunktivalnaevus", "pigmentnaevus", "muttermal", "leberfleck"], sim: ["melanom_bh", "zyste", "pinguecula"],
     merk: "Flacher, scharf begrenzter Pigmentfleck, meist limbusnah in der Lidspalte, oft mit klaren Zysten. Verschieblich, oft seit der Jugend. Normale Gefäße ziehen vorbei.",
-    kp: c=>[[`Lage: ${c.hour} Uhr (${bfSide(c)}), ${c.abst ? "limbusfern" : "limbusnah"}`, bfLageRe(c)], ["Größe in mm", BF_RE.mm], ["Merkmale, z. B. flach, scharf begrenzt, Farbe, Zysten", /flach|scharf|begrenz|braun|zyste|verschieb|pigment|rund|oval/], ["Keine Warnzeichen; Foto und Kontrolle", /kein|ohne|unauffaellig|harmlos|foto|kontroll|doku/]] },
+    kp: c=>[[`Lage: ${c.hour} Uhr (${bfSide(c)}), ${c.abst ? "limbusfern" : "limbusnah"}`, bfLageRe(c)], [`Größe ca. ${bfDe(bfR1(c.size))} mm`, bfMmM(c.size)], ["Merkmale, z. B. flach, scharf begrenzt, Farbe, Zysten", /flach|scharf|begrenz|braun|zyste|verschieb|pigment|rund|oval/], ["Keine Warnzeichen; Foto und Kontrolle", bfVorgM(c, /keine warnzeichen|ohne warnzeichen|unauffaellig|harmlos|gutartig|kein verdacht/)]] },
   melanom_bh: { name: "Bindehautmelanom-Verdacht", loc: "bin", pig: 1, sus: true, syn: ["melanom", "melanoma", "maligne", "boesartig", "tumor"], sim: ["naevus_bh", "hyposphagma", "pterygium"],
     merk: "Pigmentherd mit erweiterten, geschlängelten Ernährungsgefäßen, die im Herd enden. Dazu oft knotig erhaben, unregelmäßig, ungleichmäßige Farbe.",
-    kp: c=>[[`Lage: ${c.hour} Uhr (${bfSide(c)}), ${c.abst ? "limbusfern" : "limbusnah"}`, bfLageRe(c)], ["Größe in mm", BF_RE.mm], [`Warnzeichen: ${c.w.map(k=>BF_WARN.bin[k]).join(", ")}`, /gefaess|erhaben|knotig|unregelmaess|unscharf|ungleich|ernaehr|prominent/], ["Vorgehen: zeitnah zum Augenarzt, Foto und Befund mitgeben", BF_RE.arzt]] },
+    kp: c=>[[`Lage: ${c.hour} Uhr (${bfSide(c)}), ${c.abst ? "limbusfern" : "limbusnah"}`, bfLageRe(c)], [`Größe ca. ${bfDe(bfR1(c.size))} mm`, bfMmM(c.size)], [`Warnzeichen: ${c.w.map(k=>BF_WARN.bin[k]).join(", ")}`, /gefaess|erhaben|knotig|unregelmaess|unscharf|ungleich|ernaehr|prominent/], ["Vorgehen: zeitnah zum Augenarzt, Foto und Befund mitgeben", bfVorgM(c, BF_RE.arzt)]] },
   zyste: { atlasZoom: true, name: "Bindehautzyste", loc: "bin", syn: ["zyste", "zysten", "cyste", "bindehautzyste", "konjunktivalzyste", "retentionszyste", "einschlusszyste"], sim: ["pinguecula", "naevus_bh", "pterygium"], f: ["lage", "abst", "gr"],
     merk: "Klare, mit Flüssigkeit gefüllte Blase der Bindehaut: rund, glasig durchscheinend, prall erhaben, scharf begrenzt, verschieblich. Gefäße ziehen darüber oder daran vorbei.",
     vorgT: ()=>"Harmlos. Foto und Doku. Bei Beschwerden, Wachstum oder Problemen mit Kontaktlinsen zum Augenarzt; er kann sie entfernen.",
@@ -2072,7 +2072,7 @@ const BF_T = {
       c.vorg = 0; c.age = bfInt(r, 22, 70); c.anam = `${c.who}, ${c.age} Jahre: beim Sehtest aufgefallen, keine Beschwerden.`; },
     draw: bfZyste,
     doc: c=>`${c.eye}: Bindehaut bulbär, ${c.hour} Uhr (${bfSide(c)}), ${c.abst ? `limbusfern (ca. ${bfDe(c.limb)} mm)` : "limbusnah"}; ca. ${bfDe(bfR1(c.size))} mm; ${c.form ? "oval" : "rund"}, klar durchscheinend, prall erhaben, scharf begrenzt.`,
-    kp: c=>[[`Lage: ${c.hour} Uhr (${bfSide(c)}), ${c.abst ? "limbusfern" : "limbusnah"}`, bfLageRe(c)], ["Größe in mm", BF_RE.mm], ["Merkmale: klar, durchscheinend, erhaben, scharf begrenzt", /klar|durchschein|glasig|transparent|blaeschen|blase|fluessig|prall/], ["Vorgehen: harmlos, Foto; bei Beschwerden zum Augenarzt", /harmlos|foto|doku|kontroll|arzt/]] },
+    kp: c=>[[`Lage: ${c.hour} Uhr (${bfSide(c)}), ${c.abst ? "limbusfern" : "limbusnah"}`, bfLageRe(c)], [`Größe ca. ${bfDe(bfR1(c.size))} mm`, bfMmM(c.size)], ["Merkmale: klar, durchscheinend, erhaben, scharf begrenzt", /klar|durchschein|glasig|transparent|blaeschen|blase|fluessig|prall/], ["Vorgehen: harmlos, Foto; bei Beschwerden zum Augenarzt", bfVorgM(c, /harmlos|unbedenklich/)]] },
   pinguecula: { name: "Pinguecula", loc: "bin", syn: ["pinguecula", "pinguekula", "pingueculum", "lidspaltenfleck"], sim: ["pterygium", "zyste", "naevus_bh"], f: ["lage", "hhb"],
     merk: "Gelblich-weißliche, leicht erhabene Verdickung der Bindehaut in der Lidspalte, meist nasal, oft an beiden Augen. Endet vor dem Limbus und wächst nicht auf die Hornhaut. Ursache: UV-Licht, Wind, Staub.",
     vorgT: ()=>"Harmlos. UV-Schutz empfehlen. Bei Reizung (Rötung, Fremdkörpergefühl) Tränenersatz bzw. Augenarzt. Bei Kontaktlinsen: Der Linsenrand darf nicht auf der Pinguecula reiben.",
@@ -2080,7 +2080,7 @@ const BF_T = {
       [c.x, c.y] = bfPol(g, bfAng(c.hour), g.R + (c.gap + c.size / 2) * c.mm); c.vorg = 0; c.age = bfInt(r, 42, 76); c.anam = `${c.who}, ${c.age} Jahre, ist beruflich viel im Freien. Keine Beschwerden.`; },
     draw: bfPingu,
     doc: c=>`${c.eye}: Bindehaut in der Lidspalte, ${c.hour} Uhr (${bfSide(c)}), limbusnah, endet vor dem Limbus; ca. ${bfDe(bfR1(c.size))} mm lang; gelblich-weiß, leicht erhaben, Hornhaut frei.`,
-    kp: c=>[[bfLageTxt(c) + ", in der Lidspalte", bfLageRe(c)], ["Merkmale: gelblich-weiß, leicht erhaben", /gelb|weiss|erhaben|verdick|fett/], ["Endet vor dem Limbus, nicht auf der Hornhaut", /limbus|hornhaut|cornea|kornea/], ["Vorgehen: harmlos, UV-Schutz; bei Reizung Tränenersatz oder Augenarzt", /uv|sonnenbrille|traenenersatz|harmlos|kontroll|foto|doku/]] },
+    kp: c=>[[bfLageTxt(c) + ", in der Lidspalte", bfLageRe(c)], ["Merkmale: gelblich-weiß, leicht erhaben", /gelb|weiss|erhaben|verdick|fett/], ["Endet vor dem Limbus, nicht auf der Hornhaut", (n, raw)=>bfParseF(c, BF_FD.hhb, raw).ok], ["Vorgehen: harmlos, UV-Schutz; bei Reizung Tränenersatz oder Augenarzt", bfVorgM(c, /sonnenbrille|traenenersatz|harmlos/)]] },
   pterygium: { name: "Pterygium", loc: "bin", syn: ["pterygium", "pterigium", "pterygion", "fluegelfell", "flugelfell"], sim: ["pinguecula", "neovask", "zyste"], f: ["lage", "hhb", "aus"],
     merk: "Dreieckige, gefäßreiche Bindehautfalte, die meist von nasal über den Limbus auf die Hornhaut wächst. Kopf grauweiß auf der Hornhaut, davor manchmal eine bräunliche Linie. Ursache u. a. UV-Licht.",
     vorgT: ()=>"Zum Augenarzt zur Abklärung und Kontrolle. Wächst es Richtung Pupille, kann es das Sehen stören und einen Astigmatismus machen; dann wird es operiert. UV-Schutz empfehlen.",
@@ -2090,7 +2090,7 @@ const BF_T = {
       c.vorg = 1; c.age = bfInt(r, 48, 76); c.anam = `${c.who}, ${c.age} Jahre, hat jahrelang im Freien gearbeitet. Bemerkt seit Längerem ein „Häutchen“ am Auge.`; },
     draw: bfPteryg,
     doc: c=>`${c.eye}: dreieckige, gefäßreiche Bindehautfalte von ${bfSide(c)} (${c.hour} Uhr), reicht ca. ${bfDe(bfR1(c.ext))} mm über den Limbus auf die Hornhaut; Kopf grauweiß${c.stocker ? ", davor bräunliche Linie" : ""}.`,
-    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: dreieckige, gefäßreiche Bindehautfalte", /dreieck|gefaess|falte|fleischig|keil/], [`Wächst über den Limbus auf die Hornhaut (ca. ${bfDe(bfR1(c.ext))} mm)`, /hornhaut|limbus|cornea|kornea/], ["Vorgehen: zum Augenarzt (Kontrolle, ggf. OP), UV-Schutz", BF_RE.arzt]] },
+    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: dreieckige, gefäßreiche Bindehautfalte", /dreieck|gefaess|falte|fleischig|keil/], [`Wächst über den Limbus auf die Hornhaut (ca. ${bfDe(bfR1(c.ext))} mm)`, (n, raw)=>bfParseF(c, BF_FD.hhb, raw).ok || bfMmClose(raw, c.ext)], ["Vorgehen: zum Augenarzt (Kontrolle, ggf. OP), UV-Schutz", bfVorgM(c, BF_RE.arzt)]] },
   hyposphagma: { name: "Hyposphagma", loc: "bin", syn: ["hyposphagma", "hyposphagmen", "unterblutung", "bindehautunterblutung", "einblutung", "bindehautblutung", "subkonjunktivaleblutung", "blutunterlaufen", "blutungunterderbindehaut"], sim: ["melanom_bh", "infiltrat", "pterygium"], f: ["lage"],
     merk: "Flächige, hellrote Blutung unter der Bindehaut, scharf begrenzt, flach, endet am Limbus. Meist ohne Schmerzen und ohne Sehverschlechterung, z. B. nach Pressen, Husten, Reiben, bei Bluthochdruck oder Blutverdünnern.",
     vorgT: ()=>"Kunden beruhigen; es heilt meist in 1–3 Wochen von selbst (Farbe wird gelblich). Zum Arzt bei Unfall, Schmerzen, Sehverschlechterung oder wenn es öfter vorkommt (Blutdruck, Gerinnung prüfen lassen).",
@@ -2099,7 +2099,7 @@ const BF_T = {
       c.vorg = 0; c.age = bfInt(r, 50, 82); c.anam = `${c.who}, ${c.age} Jahre, hat es heute Morgen im Spiegel bemerkt. Keine Schmerzen, kein Unfall, Sehen unverändert.`; },
     draw: bfHypo,
     doc: c=>`${c.eye}: flächige, hellrote Blutung unter der Bindehaut, um ${c.hour} Uhr (${bfSide(c)}), ca. ${Math.round(c.size)} mm, scharf begrenzt, flach, reicht bis an den Limbus; Hornhaut klar.`,
-    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: flächig, hellrot, scharf begrenzt, flach", /rot|flaech|scharf|flach|blut/], ["Kein Unfall, keine Schmerzen, Sehen unverändert", /unfall|trauma|schmerz|sehen|visus|blutdruck|blutverduenn|husten|pressen/], ["Vorgehen: beruhigen, heilt von selbst; bei Unfall, Schmerz oder Wiederholung zum Arzt", /harmlos|selbst|beruhig|allein|arzt|blutdruck|kontroll/]] },
+    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: flächig, hellrot, scharf begrenzt, flach", /rot|flaech|scharf|flach|blut/], ["Kein Unfall, keine Schmerzen, Sehen unverändert", /unfall|trauma|schmerz|sehen|visus|blutdruck|blutverduenn|husten|pressen/], ["Vorgehen: beruhigen, heilt von selbst; bei Unfall, Schmerz oder Wiederholung zum Arzt", bfVorgM(c, /harmlos|selbst|beruhig|allein|blutdruck/)]] },
   arcus: { name: "Arcus senilis (Arcus lipoides)", loc: "hh", syn: ["arcus", "arkus", "arcussenilis", "arcuslipoides", "arcusjuvenilis", "greisenbogen", "altersring", "altersbogen", "lipoidbogen", "fettring"], sim: ["narbe", "infiltrat", "neovask"], f: ["ring"],
     merk: "Grauweißer Bogen oder Ring in der Hornhautperipherie durch Fetteinlagerung. Typisch: ein klarer Streifen zwischen Bogen und Limbus. Beginnt meist oben und unten, schließt sich später zum Ring. Beidseits, das Sehen ist nicht gestört.",
     vorgT: c=>c && c.young ? `Bei ${c.age} Jahren (unter etwa 50): ärztlich abklären lassen, z. B. Blutfettwerte beim Hausarzt. Das gilt auch, wenn er nur an einem Auge auftritt.` : "Im höheren Alter harmlos: dokumentieren. Bei jüngeren Menschen (unter etwa 50) oder nur an einem Auge: ärztlich abklären lassen, z. B. Blutfettwerte beim Hausarzt.",
@@ -2108,7 +2108,7 @@ const BF_T = {
       c.vorg = c.young ? 1 : 0; c.anam = `${c.who}, ${c.age} Jahre. Keine Beschwerden, am anderen Auge sieht es genauso aus.`; },
     draw: bfArcus,
     doc: c=>`${c.eye}: grauweißer ${c.ring ? "geschlossener Ring" : "Bogen oben und unten"} in der Hornhautperipherie, ca. ${bfDe(bfR1(c.bw))} mm breit, klarer Streifen zum Limbus; Hornhaut sonst klar. Beidseits, ${c.age} Jahre.`,
-    kp: c=>[["Merkmale: grauweißer Bogen bzw. Ring in der Hornhautperipherie", /ring|bogen|grau|weiss|peripher|rand/], ["Klarer Streifen zwischen Bogen und Limbus", /klar|luzid|intervall|streifen|abstand|frei/], [c.ring ? "Ausprägung: geschlossener Ring" : "Ausprägung: Bögen oben und unten", c.ring ? /geschlossen|ring|zirkulaer|rundum|ganz/ : /oben|unten|bogen|boegen/], c.young ? [`Vorgehen: mit ${c.age} Jahren ärztlich abklären (Blutfettwerte)`, /arzt|aerzt|blutfett|cholesterin|lipid|fettstoff/] : ["Vorgehen: im Alter harmlos, dokumentieren", /harmlos|alter|doku|foto|kontroll|unbedenklich|normal/]] },
+    kp: c=>[["Merkmale: grauweißer Bogen bzw. Ring in der Hornhautperipherie", /ring|bogen|grau|weiss|peripher|rand/], ["Klarer Streifen zwischen Bogen und Limbus", /klar|luzid|intervall|streifen|abstand|frei/], [c.ring ? "Ausprägung: geschlossener Ring" : "Ausprägung: Bögen oben und unten", c.ring ? /geschlossen|ring|zirkulaer|rundum|ganz/ : /oben|unten|bogen|boegen/], c.young ? [`Vorgehen: mit ${c.age} Jahren ärztlich abklären (Blutfettwerte)`, bfVorgM(c, /blutfett|cholesterin|lipid|fettstoff/)] : ["Vorgehen: im Alter harmlos, dokumentieren", bfVorgM(c, /harmlos|alter|unbedenklich|normal/)]] },
   neovask: { atlasZoom: true, name: "Hornhaut-Neovaskularisation", loc: "hh", syn: ["neovaskularisation", "neovaskularisierung", "vaskularisation", "gefaesseinsprossung", "einsprossung", "gefaesseinwachsung", "eingewachsenegefaesse", "pannus", "mikropannus"], sim: ["pterygium", "arcus", "infiltrat"], f: ["lage", "tief"],
     merk: "Gefäße wachsen vom Limbus in die sonst gefäßfreie, klare Hornhaut, deutlich über den normalen Gefäßsaum am Limbus hinaus. Bei Kontaktlinsenträgern ein Zeichen für Sauerstoffmangel.",
     vorgT: ()=>"Dokumentieren (Lage, Einwachstiefe in mm, Foto, Grading). KL-Versorgung ändern: Tragezeit verkürzen, Material mit hoher Sauerstoffdurchlässigkeit (Silikonhydrogel oder formstabil). Augenarzt einbeziehen.",
@@ -2117,7 +2117,7 @@ const BF_T = {
       c.vorg = 1; c.age = bfInt(r, 26, 52); c.anam = `${c.who}, ${c.age} Jahre, trägt seit vielen Jahren weiche Monatslinsen, oft 14 Stunden am Tag.`; },
     draw: bfNeo,
     doc: c=>`${c.eye}: Gefäße wachsen um ${c.hour} Uhr (${bfSide(c)}) ca. ${bfDe(bfR1(c.depth))} mm vom Limbus in die Hornhaut ein; Limbus dort gerötet.`,
-    kp: c=>[[bfLageTxt(c), bfLageRe(c)], [`Einwachstiefe ca. ${bfDe(bfR1(c.depth))} mm ab Limbus`, BF_RE.mm], ["Ursache: Sauerstoffmangel durch die Kontaktlinse (Tragezeit, Material)", /sauerstoff|o2|hypox|tragezeit|kontaktlinse|linse|dk/], ["Vorgehen: KL-Versorgung ändern und Augenarzt einbeziehen", /arzt|aerzt|material|silikon|formstabil|tragezeit|pause/]] },
+    kp: c=>[[bfLageTxt(c), bfLageRe(c)], [`Einwachstiefe ca. ${bfDe(bfR1(c.depth))} mm ab Limbus`, bfMmM(c.depth)], ["Ursache: Sauerstoffmangel durch die Kontaktlinse (Tragezeit, Material)", /sauerstoff|o2|hypox|tragezeit|kontaktlinse|linse|dk/], ["Vorgehen: KL-Versorgung ändern und Augenarzt einbeziehen", bfVorgM(c, /material|silikon|formstabil|tragezeit|pause|\bdk\b/)]] },
   narbe: { atlasZoom: true, name: "Hornhautnarbe", loc: "hh", syn: ["narbe", "hornhautnarbe", "leukom", "nubecula", "hornhauttruebung", "truebung", "vernarbung"], sim: ["infiltrat", "arcus", "naevus_iris"], f: ["lage", "grh"],
     merk: "Umschriebene, grauweiße Trübung in der Hornhaut, flach, das Auge ist reizfrei. Nach alter Verletzung oder Entzündung. Je nach Dichte: Nubecula (zart), Macula (mittel), Leukom (dicht, weiß).",
     vorgT: ()=>"Dokumentieren (Lage, Größe, Foto) und Visus prüfen. Zentral kann sie das Sehen stören und einen irregulären Astigmatismus machen; formstabile Kontaktlinsen können helfen. Neu, mit Rötung oder Schmerzen: sofort zum Augenarzt.",
@@ -2126,7 +2126,7 @@ const BF_T = {
       c.zoom = { x: c.x, y: c.y, w: Math.max(130, c.size * c.mm * 5) }; c.vorg = 0; c.age = bfInt(r, 32, 70); c.anam = `${c.who}, ${c.age} Jahre: vor Jahren eine Verletzung mit einem Metallsplitter, seitdem ein kleiner Fleck. Auge reizfrei, keine Beschwerden.`; },
     draw: bfNarbe,
     doc: c=>`${c.eye}: umschriebene grauweiße Trübung der Hornhaut, ${c.hour} Uhr (${bfSide(c)}), mittlere Peripherie; ca. ${bfDe(bfR1(c.size))} mm, flach, ${c.rand ? "unscharf" : "scharf"} begrenzt; Auge reizfrei.`,
-    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Größe in mm", BF_RE.mm], ["Merkmale: grauweiß, flach, Auge reizfrei", /grau|weiss|flach|reizfrei|ruhig|alt/], ["Vorgehen: dokumentieren, Visus prüfen; bei Rötung oder Schmerz sofort zum Augenarzt", /visus|sehschaerfe|doku|foto|kontroll/]] },
+    kp: c=>[[bfLageTxt(c), bfLageRe(c)], [`Größe ca. ${bfDe(bfR1(c.size))} mm`, bfMmM(c.size)], ["Merkmale: grauweiß, flach, Auge reizfrei", /grau|weiss|flach|reizfrei|ruhig|alt/], ["Vorgehen: dokumentieren, Visus prüfen; bei Rötung oder Schmerz sofort zum Augenarzt", bfVorgM(c, /visus|sehschaerfe/)]] },
   infiltrat: { atlasZoom: true, name: "Hornhautinfiltrat (Keratitis-Verdacht)", loc: "hh", syn: ["infiltrat", "infiltrate", "keratitis", "hornhautentzuendung", "ulkus", "ulcus", "ulcuscorneae", "hornhautgeschwuer", "hornhautulkus"], sim: ["narbe", "arcus", "neovask"], f: ["lage"],
     merk: "Weißlicher, unscharf begrenzter Fleck in der Hornhaut mit Rötung rund um den Limbus (ziliare Injektion). Dazu oft Schmerzen, Lichtscheu, Tränen. Bei Kontaktlinsenträgern Verdacht auf eine (mikrobielle) Keratitis.",
     vorgT: ()=>"Notfall: Kontaktlinse sofort herausnehmen und nicht wieder einsetzen, noch am selben Tag zum Augenarzt. Linse und Behälter mitgeben.",
@@ -2135,7 +2135,7 @@ const BF_T = {
       c.vorg = 2; c.age = bfInt(r, 19, 35); c.anam = `${c.who}, ${c.age} Jahre, Monatslinsen, hat mit den Linsen geschlafen. Seit gestern Schmerzen, Lichtscheu und Tränen.`; },
     draw: bfInfil,
     doc: c=>`${c.eye}: weißlicher, unscharf begrenzter Fleck in der Hornhaut, ${c.hour} Uhr (${bfSide(c)}), ca. ${bfDe(bfR1(c.size))} mm; Rötung rund um den Limbus (ziliare Injektion). Schmerzen, Lichtscheu.`,
-    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: weißlich, unscharf begrenzt, Rötung um den Limbus", /weiss|unscharf|roet|injektion|rot/], ["Beschwerden: Schmerzen, Lichtscheu, mit Linsen geschlafen", /schmerz|licht|traen|geschlafen|nacht/], ["Vorgehen: KL sofort raus, noch heute zum Augenarzt", /sofort|notfall|heute|umgehend|dringend|gleich/]] },
+    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: weißlich, unscharf begrenzt, Rötung um den Limbus", /weiss|unscharf|roet|injektion|rot/], ["Beschwerden: Schmerzen, Lichtscheu, mit Linsen geschlafen", /schmerz|licht|traen|geschlafen|nacht/], ["Vorgehen: KL sofort raus, noch heute zum Augenarzt", bfVorgM(c, /sofort|notfall|heute|umgehend/)]] },
   ephelis: { atlasZoom: true, name: "Iris-Sommersprossen (Epheliden)", loc: "iri", syn: ["ephelis", "epheliden", "ephelide", "sommersprosse", "sommersprossen", "irissommersprossen", "pigmentfleck", "pigmentflecken", "pigmentpunkte", "irisfreckles"], sim: ["naevus_iris", "melanom_iris", "narbe"], f: ["anz"],
     merk: "Kleine (unter 1 mm), flache, scharf begrenzte dunkelbraune Pünktchen auf der Irisoberfläche, oft mehrere und verstreut. Die Irisstruktur bleibt unverändert, es gibt keinen Herd.",
     vorgT: ()=>"Harmlos: Foto und Doku. Unterschied zur Pigmentaussaat beim Melanom: Dort liegt feiner Pigmentstaub rund um einen Tumorherd, oft unten im Kammerwinkel.",
@@ -2145,7 +2145,7 @@ const BF_T = {
       c.vorg = 0; c.age = bfInt(r, 18, 62); c.anam = `${c.who}, ${c.age} Jahre: Zufallsbefund beim Sehtest, keine Beschwerden.`; },
     draw: bfEphel,
     doc: c=>`${c.eye}: ${c.anz ? `${c.dots.length} kleine` : "ein kleiner"}, flache${c.anz ? "" : "r"}, dunkelbraune${c.anz ? "" : "r"} ${c.anz ? "Pünktchen" : "Punkt"} auf der Iris (unter 1 mm)${c.anz ? ", verstreut" : ""}, scharf begrenzt; Irisstruktur unverändert.`,
-    kp: c=>[[c.anz ? "Mehrere kleine Pünktchen (unter 1 mm), verstreut" : "Ein kleiner Punkt (unter 1 mm)", /klein|punkt|mehrere|viele|verstreut|unter 1|einzel/], ["Flach, scharf begrenzt, dunkelbraun", /flach|scharf|braun|dunkel/], ["Irisstruktur unverändert, kein Herd, keine Gefäße", /struktur|kein|ohne|unveraendert/], ["Vorgehen: harmlos, Foto und Doku", /harmlos|foto|doku|kontroll/]] },
+    kp: c=>[[c.anz ? "Mehrere kleine Pünktchen (unter 1 mm), verstreut" : "Ein kleiner Punkt (unter 1 mm)", /klein|punkt|mehrere|viele|verstreut|unter 1|einzel/], ["Flach, scharf begrenzt, dunkelbraun", /flach|scharf|braun|dunkel/], ["Irisstruktur unverändert, kein Herd, keine Gefäße", /struktur|kein herd|kein tumor|keine gefaess|ohne gefaess|unveraendert|keine raumforderung/], ["Vorgehen: harmlos, Foto und Doku", bfVorgM(c, /harmlos|unbedenklich/)]] },
 };
 const BF_KEYS = Object.keys(BF_T);
 function bfMakeX(seed, t, forced){
@@ -2219,12 +2219,13 @@ function bfHome(){
   currentView = "befunde"; setTab("lernen");
   const pig = (t, seed, w)=>bfAtlasCase(t, seed, { eye: "R", w });
   const blood = [["iri", pig("naevus_iris", 21, []), pig("melanom_iris", 22, ["gef", "gr", "hoehe", "pup", "ect"])], ["bin", pig("naevus_bh", 31, []), pig("melanom_bh", 32, ["feed", "hoehe", "farbe"])]];
-  const lv = [[1, "Befund erkennen", "Bild ansehen und aus vier Befunden wählen", "leicht"], [2, "Befund dokumentieren", "Befund, Lage, Größe, Merkmale und Vorgehen auswählen", "mittel"], [3, "Freitext wie in der Praxis", "Nur ein Textfeld: benennen, beschreiben, Vorgehen. Danach abhaken", "schwer"]];
+  const lv = [[1, "Befund erkennen", "Bild ansehen und aus vier Befunden wählen", "leicht"], [2, "Befund dokumentieren", "Befund, Lage, Größe, Merkmale und Vorgehen auswählen", "mittel"], [3, "Freitext wie in der Praxis", "Nur ein Textfeld: benennen, beschreiben, Vorgehen. Die App wertet automatisch aus", "schwer"]];
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Zurück</button></div>
     <div class="qtitle">Vorderer Augenabschnitt · Befunde</div><h1>Befunde erkennen und dokumentieren</h1>
     <p class="lead">${BF_KEYS.length} typische Befunde an Bindehaut, Hornhaut und Iris: Nävus oder Melanom-Verdacht, Zyste, Pinguecula, Pterygium, Hyposphagma, Arcus senilis, Gefäßeinsprossung, Narbe, Infiltrat und Iris-Sommersprossen. Die Bilder sind gezeichnet und zeigen die typischen Merkmale. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
     <h2>Training</h2>
     ${lv.map(([n, a, b, c])=>`<button class="item tentry bflv" data-lv="${n}"><span class="t"><span class="name">Stufe ${n}: ${esc(a)}</span><span class="meta">${esc(b)}</span></span><span class="badge b-open">${esc(c)}</span></button>`).join("")}
+    <label class="kp bfsw"><input type="checkbox" id="bffreeh"${bfFree ? " checked" : ""}><span><b>Freifeld in Stufe 1 und 2:</b> Antworten selbst eintippen statt anklicken. Die App wertet automatisch aus.</span></label>
     <div class="tipbox"><b>Doku-Schema</b><ol style="margin:6px 0 0;padding-left:20px">
       <li>Auge: R oder L</li><li>Befund benennen (vorsichtig: „Verdacht auf …“)</li><li>Ort und Lage: Bindehaut, Hornhaut oder Iris, Uhrzeit, bei der Bindehaut auch Abstand zum Limbus</li>
       <li>Größe in mm (bei der Hornhaut auch Einwachstiefe ab Limbus)</li><li>Merkmale: Form, Begrenzung, Farbe, Erhabenheit, Gefäße</li>
@@ -2242,6 +2243,7 @@ function bfHome(){
         <li>Grünfilter (rotfrei): Gefäße erscheinen dunkel und kontrastreich</li><li>Mittlere bis hohe Vergrößerung, diffus und fokal beleuchten</li>
         <li>Notieren: Anzahl, Verlauf (woher, wohin), Kaliber im Vergleich zu den Nachbargefäßen, endet im Herd ja oder nein</li><li>Foto mit und ohne Grünfilter</li></ul></div></section>`;
   $("#back").onclick = ()=>(bfBack || (()=>fachView("Biomedizin")))();
+  $("#bffreeh").onchange = e=>bfSetFree(e.target.checked);
   app.querySelectorAll(".bflv").forEach(b=>b.onclick = ()=>{ bfLevel = +b.dataset.lv; bfStat = { n: 0, ok: 0 }; bfLast = null; bfTrain(); });
   window.scrollTo(0,0);
 }
@@ -2252,33 +2254,53 @@ function bfNew(seed){
   for(let k = 0; k < 6; k++){ const c = bfCase(Math.floor(Math.random() * 1e9)); if(c.t !== bfLast) return c; }
   return bfCase(Math.floor(Math.random() * 1e9));
 }
+/* Freifeld: in Stufe 1 und 2 selbst eintippen statt anklicken */
+let bfFree = (()=>{ try{ return localStorage.getItem("ml-bffree") === "1"; }catch(e){ return false; } })();
+function bfSetFree(v){ bfFree = !!v; try{ localStorage.setItem("ml-bffree", bfFree ? "1" : "0"); }catch(e){} }
+const bfCountTxt = ()=>bfStat.n ? `${bfStat.ok} von ${bfStat.n} Befunden ${bfLevel === 1 ? "richtig" : "fehlerfrei"}` : "Training";
 function bfHead(c){
-  return `<div class="top"><button class="link" id="back">‹ Befunde</button><span class="count">${bfStat.n ? `${bfStat.ok} von ${bfStat.n} Befunden ${bfLevel === 1 ? "richtig" : "fehlerfrei"}` : "Training"}</span></div>
-    <div class="qtitle">${BF_LV[bfLevel]} · ${c.eye === "R" ? "Rechtes" : "Linkes"} Auge</div>`;
+  return `<div class="top"><button class="link" id="back">‹ Befunde</button><span class="count">${bfCountTxt()}</span></div>
+    <div class="qtitle">${BF_LV[bfLevel]}${bfLevel < 3 && bfFree ? " · Freifeld" : ""} · ${c.eye === "R" ? "Rechtes" : "Linkes"} Auge</div>`;
 }
 const bfAnam = c=>c.anam ? `<p class="bfanam"><b>Anamnese:</b> ${esc(c.anam)}</p>` : "";
+/* Statistik: ein Fall zählt einmal; Korrekturen ändern nur, ob er als richtig zählt */
+function bfStatSet(c, ok){
+  if(c.okAll == null){ if(ok) bfStat.ok++; } else if(c.okAll !== ok) bfStat.ok += ok ? 1 : -1;
+  c.okAll = ok; const el = app.querySelector(".top .count"); if(el) el.textContent = bfCountTxt();
+}
 function bfTrain(seed){
   currentView = "bftrain"; setTab("lernen");
-  const c = bfCur = bfNew(seed); bfLast = c.t; c.pick = {};
+  const c = bfCur = bfNew(seed); bfLast = c.t; c.pick = {}; c.okAll = null;
   const img = `<div class="bfbig">${bfDraw(c)}</div><details class="bfzoom"><summary>Lupe: Ausschnitt vergrößern</summary>${bfDraw(c, true)}</details>`;
   if(bfLevel === 3){
     app.innerHTML = `${bfHead(c)}<p class="q">Was siehst du? Benenne den Befund, beschreibe ihn und sag, was du tust.</p>${bfAnam(c)}${img}
       <textarea id="bftxt" class="otxt" placeholder="z. B. Befund, Lage (Uhrzeit), Größe in mm, Merkmale, Vorgehen" aria-label="Deine Befundbeschreibung"></textarea>
-      <p class="hint">Stichworte reichen. Danach vergleichst du mit der Lösung und hakst ab.</p>
-      <div id="bfkp"></div><button class="primary" id="bfcheck">Lösung zeigen</button><div id="bffb"></div>`;
+      <p class="hint">Stichworte reichen. Die App wertet deinen Text automatisch aus.</p>
+      <div id="bfkp"></div><button class="primary" id="bfcheck">Auswerten</button><div id="bffb"></div>`;
     $("#back").onclick = bfHome; $("#bfcheck").onclick = bfReveal; window.scrollTo(0,0); return;
   }
-  const F = bfFields(c, bfLevel);
-  app.innerHTML = `${bfHead(c)}<p class="q">${bfLevel === 1 ? "Welcher Befund ist das?" : "Dokumentiere den Befund."}</p>${bfAnam(c)}${img}
-    <div id="bfform">${F.map(f=>`<div class="bfg" data-f="${f.k}"><div class="bft">${esc(f.t)}</div><div class="bfc${f.clock ? " clock" : ""}${f.k === "befund" ? " names" : ""}">${f.o.map((o, i)=>`<button data-v="${f.clock ? (i === 0 ? 12 : i) % 12 : i}">${esc(o)}</button>`).join("")}</div></div>`).join("")}</div>
-    <button class="primary" id="bfcheck">Prüfen</button><div id="bffb"></div>`;
+  const F = bfFields(c, bfLevel), q = bfLevel === 1 ? "Welcher Befund ist das?" : "Dokumentiere den Befund.";
+  const sw = `<button class="link bffree" id="bffree">${bfFree ? "Antworten zum Anklicken" : "Freifeld: selbst eintippen"}</button>`;
+  if(bfFree){
+    app.innerHTML = `${bfHead(c)}<p class="q">${q} ${sw}</p>${bfAnam(c)}${img}
+      <div id="bfform">${F.map((f, j)=>`<div class="bfg" data-f="${f.k}"><label class="bft" for="bfi-${f.k}">${esc(f.t)}</label><input id="bfi-${f.k}" class="bfin" data-j="${j}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${j === F.length - 1 ? "done" : "next"}" placeholder="${esc(BF_PH[f.k] || "eintippen")}"></div>`).join("")}</div>
+      <button class="primary" id="bfcheck">Auswerten</button><div id="bffb"></div>`;
+    const ins = [...app.querySelectorAll(".bfin")];
+    ins.forEach((inp, j)=>inp.onkeydown = e=>{ if(e.key !== "Enter") return; e.preventDefault(); if(j < ins.length - 1) ins[j + 1].focus(); else bfCheckFree(); });
+    $("#bfcheck").onclick = bfCheckFree;
+  } else {
+    app.innerHTML = `${bfHead(c)}<p class="q">${q} ${sw}</p>${bfAnam(c)}${img}
+      <div id="bfform">${F.map(f=>`<div class="bfg" data-f="${f.k}"><div class="bft">${esc(f.t)}</div><div class="bfc${f.clock ? " clock" : ""}${f.k === "befund" ? " names" : ""}">${f.o.map((o, i)=>`<button data-v="${f.clock ? (i === 0 ? 12 : i) % 12 : i}">${esc(o)}</button>`).join("")}</div></div>`).join("")}</div>
+      <button class="primary" id="bfcheck">Prüfen</button><div id="bffb"></div>`;
+    app.querySelectorAll(".bfg").forEach(gr=>{ const f = F.find(x=>x.k === gr.dataset.f);
+      gr.querySelectorAll("button").forEach(b=>b.onclick = ()=>{ if(gr.classList.contains("done")) return; const v = +b.dataset.v;
+        if(f.multi){ const last = f.o.length - 1; let s = new Set(c.pick[f.k] || []); if(v === last) s = new Set([last]); else { s.delete(last); s.has(v) ? s.delete(v) : s.add(v); } c.pick[f.k] = [...s]; }
+        else c.pick[f.k] = v;
+        gr.querySelectorAll("button").forEach(x=>x.classList.toggle("on", f.multi ? c.pick[f.k].includes(+x.dataset.v) : +x.dataset.v === c.pick[f.k])); }); });
+    $("#bfcheck").onclick = bfCheck;
+  }
   $("#back").onclick = bfHome;
-  app.querySelectorAll(".bfg").forEach(gr=>{ const f = F.find(x=>x.k === gr.dataset.f);
-    gr.querySelectorAll("button").forEach(b=>b.onclick = ()=>{ if(gr.classList.contains("done")) return; const v = +b.dataset.v;
-      if(f.multi){ const last = f.o.length - 1; let s = new Set(c.pick[f.k] || []); if(v === last) s = new Set([last]); else { s.delete(last); s.has(v) ? s.delete(v) : s.add(v); } c.pick[f.k] = [...s]; }
-      else c.pick[f.k] = v;
-      gr.querySelectorAll("button").forEach(x=>x.classList.toggle("on", f.multi ? c.pick[f.k].includes(+x.dataset.v) : +x.dataset.v === c.pick[f.k])); }); });
-  $("#bfcheck").onclick = bfCheck;
+  $("#bffree").onclick = ()=>{ bfSetFree(!bfFree); bfTrain(c.seed); };
   window.scrollTo(0,0);
 }
 function bfSolution(c){
@@ -2287,6 +2309,7 @@ function bfSolution(c){
     ${BF_T[c.t].pig ? `<p style="margin:6px 0 0">${warn.length ? `Warnzeichen in diesem Bild: ${esc(warn.join(", "))}.` : "In diesem Bild sind keine Warnzeichen zu sehen."}</p>` : ""}
     <p style="margin:6px 0 0"><b>So dokumentierst du es:</b> ${esc(bfDocAny(c))}</p><p style="margin:6px 0 0"><b>Vorgehen:</b> ${esc(bfVorgAny(c))}</p></div>`;
 }
+const bfCmp = k=>k ? `<p class="small"><b>Zum Vergleich, ${esc(BF_T[k].name)}:</b> ${esc(BF_T[k].merk)}</p>` : "";
 function bfCheck(){
   const c = bfCur, F = bfFields(c, bfLevel); let ok = 0;
   if(bfLevel === 1 && c.pick.befund == null) return;
@@ -2295,39 +2318,135 @@ function bfCheck(){
     gr.classList.add("done", right ? "ok" : "no");
     gr.querySelectorAll("button").forEach(b=>{ const v = +b.dataset.v, isT = f.multi ? t.includes(v) : v === t, isP = f.multi ? (p || []).includes(v) : v === p;
       b.disabled = true; if(isT) b.classList.add("good"); else if(isP) b.classList.add("bad"); }); });
-  bfStat.n++; if(ok === F.length) bfStat.ok++;
+  bfStat.n++; bfStatSet(c, ok === F.length);
   const wrongName = c.pick.befund != null && c.bopt[c.pick.befund] !== c.t ? c.bopt[c.pick.befund] : null;
-  $("#bfcheck").remove();
+  $("#bfcheck").remove(); $("#bffree").remove();
   $("#bffb").innerHTML = `<div class="fb ${ok === F.length ? "ok" : "no"}" role="status"><strong>${bfLevel === 1 ? (ok ? "Richtig." : "Nicht ganz.") + ` Das ist: ${esc(bfName(c))}.` : `${ok} von ${F.length} Angaben richtig.`}</strong></div>
-    ${bfSolution(c)}${wrongName ? `<p class="small"><b>Zum Vergleich, ${esc(BF_T[wrongName].name)}:</b> ${esc(BF_T[wrongName].merk)}</p>` : ""}
-    <button class="primary" id="bfnext">Nächster Befund</button>`;
+    ${bfSolution(c)}${bfCmp(wrongName)}<button class="primary" id="bfnext">Nächster Befund</button>`;
   $("#bfnext").onclick = ()=>bfTrain();
   $("#bffb").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-/* Stufe 3: Lösung aufdecken, gefundene Punkte vorab abhaken */
+
+/* ------------------ Freitext automatisch auswerten ------------------ */
+const BF_PH = { befund: "Name des Befunds", lage: "z. B. 3 Uhr", abst: "in mm oder limbusnah/limbusfern", gr: "in mm, z. B. 2,5", grh: "in mm, z. B. 1,5", aus: "in mm ab Limbus", tief: "in mm ab Limbus", bes: "Besonderheiten oder „keine“", vorg: "Was tust du?" };
+/* Wortgruppen je Antwortmöglichkeit; die längste passende Gruppe gewinnt („nicht erhaben“ schlägt „erhaben“) */
+const BF_FS = {
+  form: [["rund", "kreisrund", "kreisfoermig", "rundlich"], ["oval", "laenglich", "elliptisch", "eifoermig"], ["unregelmaessig", "irregulaer", "zackig", "gelappt", "unfoermig", "bizarr", "nicht rund"]],
+  rand: [["scharf", "scharf begrenzt", "klar begrenzt", "deutlich begrenzt", "glatt begrenzt", "scharfrandig", "gut abgrenzbar", "glatt"], ["unscharf", "unscharf begrenzt", "verwaschen", "ausgefranst", "diffus", "unklar begrenzt", "nicht scharf", "nicht scharf begrenzt", "schlecht abgrenzbar", "unregelmaessig begrenzt", "nicht klar begrenzt"]],
+  farbe: [["hellbraun", "einheitlich hellbraun", "hell braun", "beige", "gelbbraun"], ["dunkelbraun", "einheitlich dunkelbraun", "dunkel braun", "schwarzbraun", "schwarz"], ["ungleichmaessig", "ungleichmaessig pigmentiert", "mehrfarbig", "gefleckt", "fleckig", "inhomogen", "unterschiedlich", "nicht einheitlich", "uneinheitlich"], ["kaum pigmentiert", "wenig pigmentiert", "schwach pigmentiert", "amelanotisch", "pigmentarm", "unpigmentiert", "nicht pigmentiert", "rosa", "blass"]],
+  hoehe: [["flach", "plan", "eben", "nicht erhaben", "nicht prominent", "im niveau"], ["erhaben", "prominent", "knotig", "vorgewoelbt", "gewoelbt", "erhoeht", "knoten", "leicht erhaben"]],
+  hhb: [["nein", "endet vor dem limbus", "vor dem limbus", "nicht auf der hornhaut", "nicht auf die hornhaut", "nicht ueber den limbus", "hornhaut frei", "limbus frei", "nur bindehaut"], ["ja", "ueber den limbus", "auf die hornhaut", "auf der hornhaut", "in die hornhaut", "hornhaut betroffen", "ueberschreitet den limbus"]],
+  ring: [["boegen", "bogen", "oben und unten", "nicht geschlossen", "halbmond", "sichel", "teilweise", "kein ring", "kein geschlossener ring", "offen", "segment"], ["ring", "ringfoermig", "geschlossen", "geschlossener ring", "rundum", "zirkulaer", "komplett", "vollstaendig", "ganzer ring", "360"]],
+  anz: [["einzeln", "einzelner", "einzelne", "ein fleck", "ein punkt", "einer", "nur einer", "eins", "solitaer", "1"], ["mehrere", "viele", "einige", "ein paar", "verstreut", "zahlreich", "multipel", "mehr als einer", "gruppe"]],
+  abst: [["limbusnah", "am limbus", "nah am limbus", "nahe am limbus", "direkt am limbus", "limbus nah", "angrenzend"], ["limbusfern", "limbus fern", "weit vom limbus", "entfernt vom limbus", "fern"]],
+};
+const BF_BES = {
+  iri: [["gefaess", "eigengefaess", "eigene gefaesse", "vaskularis", "blutgefaess", "durchblutet"], ["pupillenverziehung", "pupille verzogen", "verzogene pupille", "pupillenentrundung", "entrundet", "entrundung", "korektopie", "verziehung"], ["ectropion", "ektropion", "ectropium", "ektropium", "uveae", "pigmentsaum"], ["pigmentaussaat", "aussaat", "pigmentstaub", "pigmentdispersion", "satelliten", "pigmentkoernchen", "pigmentpartikel"]],
+  bin: [["zyste", "zysten", "cyste", "cysten", "blaeschen", "zystisch"], ["ernaehrungsgefaess", "feeder", "gefaess", "versorgungsgefaess", "zufuehrend", "erweiterte gefaesse"]],
+};
+/* Felder mit Zahl: wahrer Wert in mm und Einteilung wie bei den Antwortknöpfen */
+const BF_NUM = { gr: [c=>c.size, n=>n < 3 ? 0 : n <= 5 ? 1 : 2], grh: [c=>c.size, n=>n < 1.5 ? 0 : n <= 3 ? 1 : 2], aus: [c=>c.ext, n=>n < 2 ? 0 : n <= 4 ? 1 : 2], tief: [c=>c.depth, n=>n <= 1 ? 0 : n <= 2 ? 1 : 2], abst: [c=>c.limb, n=>n <= 1 ? 0 : n >= 2 ? 1 : null] };
+const BF_NEG = new Set(["kein", "keine", "keinen", "keiner", "keinerlei", "ohne", "nicht"]);
+const bfWm = (w, p)=>w === p || (p.length >= 5 && w.startsWith(p)) || (p.length >= 6 && Math.abs(w.length - p.length) <= (p.length >= 9 ? 2 : 1) && lev(w, p) <= (p.length >= 9 ? 2 : 1));
+/* Stelle, an der die Wortgruppe p im Text steht, sonst -1 */
+function bfPhrase(words, p){ const pw = p.split(" "); for(let i = 0; i + pw.length <= words.length; i++) if(pw.every((x, j)=>bfWm(words[i + j], x))) return i; return -1; }
+function bfOpt(groups, text){
+  const words = bfNorm(text).split(" ").filter(Boolean), sc = groups.map(g=>Math.max(0, ...g.map(p=>bfPhrase(words, p) >= 0 ? p.split(" ").length : 0)));
+  const best = Math.max(...sc); return best > 0 && sc.filter(s=>s === best).length === 1 ? sc.indexOf(best) : null;
+}
+function bfNum(text){ const m = String(text).replace(/(\d),(\d)/g, "$1.$2").match(/\d+(?:\.\d+)?/g); return m ? m.map(Number) : []; }
+/* Zahlen mit „mm“ dahinter, auch Bereiche wie „2–3 mm“ */
+function bfMmVals(raw){ const out = [], re = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?))?\s*(?:mm|millimeter)/gi; let m;
+  while((m = re.exec(raw))){ const a = +m[1].replace(",", "."), b = m[2] ? +m[2].replace(",", ".") : a; out.push([Math.min(a, b), Math.max(a, b)]); } return out; }
+const bfTol = v=>Math.max(.8, v * .4);
+const bfMmClose = (raw, v)=>bfMmVals(raw).some(([a, b])=>v >= a - bfTol(v) && v <= b + bfTol(v));
+const bfMmM = v=>(norm, raw)=>bfMmClose(raw, v);
+/* Vorgehen: Bedingungen („bei Schmerzen …“, „falls …“) zählen nicht als Hauptmaßnahme */
+function bfVorgFlags(raw){
+  const kept = String(raw).toLowerCase().split(/[.;,:\n()!?]+/).map(s=>s.split(/\b(?:bei|beim|falls|wenn|sollte|sonst)\b/)[0]).join(" "), t = bfNorm(kept);
+  return { v2: /sofort|notfall|noch heute|heute noch|umgehend|selben tag|gleichen tag|unverzueglich|akut|direkt zum/.test(t),
+    v1: /arzt|aerzt|abklaer|ueberweis|ophthalm|klinik|operation|\bop\b/.test(t),
+    v0: /doku|foto|kontroll|beobacht|harmlos|beruhig|\buv\b|sonnenbrille|traenenersatz|nichts|unbedenklich|abwarten|verlauf|visus|sehschaerfe|informier|heilt|von selbst/.test(t) };
+}
+const bfVorgOk = (lv, fl)=>lv === 0 ? fl.v0 && !fl.v2 : lv === 1 ? fl.v1 || fl.v2 : fl.v2;
+/* Lösungspunkt Vorgehen: Dringlichkeit muss passen; ohne erkennbare Maßnahme zählen die Stichworte des Befunds */
+const bfVorgM = (c, re)=>(norm, raw)=>{ const fl = bfVorgFlags(raw); return fl.v0 || fl.v1 || fl.v2 ? bfVorgOk(c.vorg, fl) : re.test(norm); };
+const bfKpTest = (m, norm, raw)=>typeof m === "function" ? !!m(norm, raw) : !!(m && m.test(norm));
+/* Ein Freifeld auswerten: ok, erkannt als (Text) */
+function bfParseF(c, f, raw){
+  const txt = String(raw || "").trim(), t = bfTruth(c, f);
+  if(!txt) return { ok: false, txt: "" };
+  if(f.k === "befund"){ const found = bfFind(txt), other = [...found].filter(k=>k !== c.t && !(BF_T[k].pig && BF_T[c.t].pig && BF_T[k].sus === BF_T[c.t].sus));
+    return { ok: found.has(c.t) && !other.length, txt: found.size ? [...found].map(k=>BF_T[k].name).filter((n, i, a)=>a.indexOf(n) === i).join(", ") : "", other: other[0] }; }
+  if(f.clock){ const h = bfNum(txt).find(n=>n >= 1 && n <= 12 && Number.isInteger(n)); return h ? { ok: h % 12 === t, txt: `${h} Uhr` } : { ok: false, txt: "" }; }
+  if(f.k === "vorg"){ const fl = bfVorgFlags(txt), v = fl.v2 ? 2 : fl.v1 && !fl.v0 ? 1 : fl.v0 ? 0 : fl.v1 ? 1 : null;
+    return { ok: bfVorgOk(t, fl), txt: v == null ? "" : BF_VORG[v] + (v === 0 && fl.v1 ? " (mit Arzt)" : "") }; }
+  if(f.multi){ const words = bfNorm(txt).split(" ").filter(Boolean), last = f.o.length - 1, s = [];
+    BF_BES[c.loc].forEach((g, i)=>{ if(g.some(p=>{ const at = bfPhrase(words, p); return at >= 0 && !words.slice(Math.max(0, at - 2), at).some(w=>BF_NEG.has(w)); })) s.push(i); });
+    if(!s.length && words.some(w=>BF_NEG.has(w) || w === "nichts" || w === "unauffaellig")) s.push(last);
+    return s.length ? { ok: JSON.stringify(s) === JSON.stringify(t), txt: s.map(i=>f.o[i]).join(", ") } : { ok: false, txt: "" }; }
+  let v = BF_FS[f.k] ? bfOpt(BF_FS[f.k], txt) : null, how = v == null ? "" : f.o[v];
+  const N = BF_NUM[f.k];
+  if(v == null && N){ const n = bfNum(txt)[0], val = N[0](c);
+    if(n != null){ const cat = N[1](n), ok = cat === t || (isFinite(val) && Math.abs(n - val) <= bfTol(val)); return { ok, txt: `${bfDe(n)} mm` }; } }
+  return v == null ? { ok: false, txt: "" } : { ok: v === t, txt: how };
+}
+function bfTruthTxt(c, f){
+  const t = bfTruth(c, f), N = BF_NUM[f.k], v = N && N[0](c);
+  if(f.k === "befund") return bfName(c);
+  if(f.clock) return `${c.hour} Uhr`;
+  if(f.multi) return t.map(i=>f.o[i]).join(", ");
+  return v != null && isFinite(v) ? `${f.o[t].replace(/ \(.*\)$/, "")} (ca. ${bfDe(bfR1(v))} mm)` : f.o[t];
+}
+function bfCheckFree(){
+  const c = bfCur, F = bfFields(c, bfLevel), ins = [...app.querySelectorAll(".bfin")];
+  if(!ins.some(i=>i.value.trim())){ ins[0].focus(); return; }
+  c.res = F.map((f, j)=>{ ins[j].readOnly = true; return bfParseF(c, f, ins[j].value); });
+  F.forEach((f, j)=>{ const r = c.res[j];
+    app.querySelector(`.bfg[data-f="${f.k}"]`).insertAdjacentHTML("beforeend", `<div class="bfres small"><span>${r.txt ? "Erkannt: " + esc(r.txt) : ins[j].value.trim() ? "Nicht erkannt" : "Keine Angabe"}</span> · <span>Richtig: ${esc(bfTruthTxt(c, f))}</span> <button class="link bffix" data-j="${j}"></button></div>`); });
+  bfStat.n++;
+  const wrongName = c.res[0].other || null;
+  $("#bfcheck").remove(); $("#bffree").remove();
+  $("#bffb").innerHTML = `<div class="fb" id="bfsum" role="status"></div><p class="small">Automatisch ausgewertet. Hat die App dich falsch verstanden, tipp bei der Angabe auf „doch richtig“ oder „doch falsch“.</p>
+    ${bfSolution(c)}${bfCmp(wrongName)}<button class="primary" id="bfnext">Nächster Befund</button>`;
+  app.querySelectorAll(".bffix").forEach(b=>b.onclick = ()=>{ const r = c.res[+b.dataset.j]; r.ok = !r.ok; r.fixed = !r.fixed; bfFreeUpd(); });
+  $("#bfnext").onclick = ()=>bfTrain();
+  bfFreeUpd();
+  $("#bffb").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function bfFreeUpd(){
+  const c = bfCur, F = bfFields(c, bfLevel), ok = c.res.filter(r=>r.ok).length, all = ok === c.res.length;
+  F.forEach((f, j)=>{ const r = c.res[j], gr = app.querySelector(`.bfg[data-f="${f.k}"]`); gr.classList.add("done"); gr.classList.toggle("ok", r.ok); gr.classList.toggle("no", !r.ok);
+    gr.querySelector(".bffix").textContent = r.fixed ? "Korrektur zurücknehmen" : r.ok ? "doch falsch" : "doch richtig"; });
+  bfStatSet(c, all);
+  const s = $("#bfsum"); s.className = "fb " + (all ? "ok" : "no");
+  s.innerHTML = `<strong>${bfLevel === 1 ? (all ? "Richtig." : "Nicht ganz.") + ` Das ist: ${esc(bfName(c))}.` : `${ok} von ${F.length} Angaben richtig.`}</strong>`;
+}
+/* Stufe 3: Text automatisch auswerten, einzelne Punkte korrigierbar */
 function bfReveal(){
   const c = bfCur, inp = $("#bftxt"), txt = inp.value;
   if(!txt.trim()){ inp.focus(); return; }
   inp.readOnly = true;
   const found = bfFind(txt), norm = bfNorm(txt), K = bfKp(c), hit = found.has(c.t);
   const short = k=>BF_T[k].pig ? (BF_T[k].sus ? "Melanom-Verdacht" : "Nävus") : BF_T[k].name, other = [...new Set([...found].map(short))].filter(n=>n !== short(c.t));
-  c.pre = K.map(([, re], j)=>j === 0 ? hit : !!(re && re.test(norm)));
+  c.pre = K.map(([, m], j)=>j === 0 ? hit : bfKpTest(m, norm, txt));
   $("#bfkp").innerHTML = `<p class="small kphead"><b>Befund:</b> ${esc(bfName(c))} · ${hit ? "in deiner Antwort erkannt ✓" : "in deiner Antwort nicht gefunden"}${other.length ? `. Weitere Befundnamen in deinem Text: ${esc(other.join(", "))}.` : ""}</p>
-    <p class="small kphead"><b>Lösungspunkte</b> · Vorausgewählt ist, was in deinem Text gefunden wurde. Prüf es und pass es an:</p>
+    <p class="small kphead"><b>Automatisch ausgewertet</b> · Abgehakt ist, was die App in deinem Text gefunden hat. Falsch verstanden? Tipp den Punkt an.</p>
     <div class="kps">${K.map(([t], j)=>`<label class="kp"><input type="checkbox" data-kp="${j}"${c.pre[j] ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}</div>`;
-  $("#bfcheck").textContent = "Bewertung übernehmen"; $("#bfcheck").onclick = bfGrade;
+  bfStat.n++;
+  $("#bfcheck").remove();
+  $("#bffb").innerHTML = `<div class="fb" id="bfsum" role="status"></div>${bfSolution(c)}<button class="primary" id="bfnext">Nächster Befund</button>`;
+  app.querySelectorAll("#bfkp .kp input").forEach(b=>b.onchange = bf3Upd);
+  $("#bfnext").onclick = ()=>bfTrain();
+  bf3Upd();
   $("#bfkp").scrollIntoView({ behavior: "smooth", block: "start" });
 }
-function bfGrade(){
-  const c = bfCur, boxes = [...app.querySelectorAll("#bfkp .kp input")], got = boxes.filter(b=>b.checked).length, nameOk = boxes[0].checked;
-  boxes.forEach(b=>{ b.disabled = true; if(!b.checked) b.closest(".kp").classList.add("miss"); });
-  const ok = nameOk && got / boxes.length >= OPEN_OK;
-  bfStat.n++; if(ok) bfStat.ok++;
-  $("#bfcheck").remove();
-  $("#bffb").innerHTML = `<div class="fb ${ok ? "ok" : "no"}" role="status"><strong>${got} von ${boxes.length} Punkten${nameOk ? "" : ", der Befund fehlt"}.</strong> ${ok ? "Gut dokumentiert." : nameOk ? "Ab drei Vierteln der Punkte zählt es als richtig." : "Ohne den richtigen Befund zählt es nicht als richtig."}</div>
-    ${bfSolution(c)}<button class="primary" id="bfnext">Nächster Befund</button>`;
-  $("#bfnext").onclick = ()=>bfTrain();
-  $("#bffb").scrollIntoView({ behavior: "smooth", block: "start" });
+function bf3Upd(){
+  const c = bfCur, boxes = [...app.querySelectorAll("#bfkp .kp input")], got = boxes.filter(b=>b.checked).length, nameOk = boxes[0].checked, ok = nameOk && got / boxes.length >= OPEN_OK;
+  boxes.forEach(b=>b.closest(".kp").classList.toggle("miss", !b.checked));
+  bfStatSet(c, ok);
+  const s = $("#bfsum"); s.className = "fb " + (ok ? "ok" : "no");
+  s.innerHTML = `<strong>${got} von ${boxes.length} Punkten${nameOk ? "" : ", der Befund fehlt"}.</strong> ${ok ? "Gut dokumentiert." : nameOk ? "Ab drei Vierteln der Punkte zählt es als richtig." : "Ohne den richtigen Befund zählt es nicht als richtig."}`;
 }
 
 /* ------------------ Start ------------------ */
