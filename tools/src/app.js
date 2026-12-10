@@ -194,7 +194,7 @@ function fachView(f){
     <h1>${esc(f)}</h1>
     <p class="lead">${s.done} von ${s.tests} Tests gemacht${s.avg !== null ? `, im Schnitt ${s.avg} %` : ""}. ${cardCounts(f).learned} von ${allCards().filter(c=>c.fach === f).length} Karteikarten gelernt.</p>
  <div class="row2"><button class="secondary" id="fcards" style="margin-top:0">Karteikarten nur aus ${esc(f)}</button></div>
-    ${f === "Biomedizin" || f === "Kontaktlinsenlehre" ? `<button class="item tentry" id="bfgo"><span class="t"><span class="name">Befunde erkennen und dokumentieren</span><span class="meta">13 Befunde an Bindehaut, Hornhaut und Iris, drei Stufen bis zum Freitext</span></span><span class="badge b-open">Training</span></button>` : ""}
+    ${f === "Biomedizin" || f === "Kontaktlinsenlehre" ? `<button class="item tentry" id="bfgo"><span class="t"><span class="name">Befunde erkennen und dokumentieren</span><span class="meta">20 Befunde an Lidern, Bindehaut, Hornhaut und Iris, mit Grading-Skalen; Auswahl oder Freitext</span></span><span class="badge b-open">Training</span></button>` : ""}
     
     ${byPhase(l).map(g=>`<section class="subject"><h2>${esc(phaseName(g.p.k))}${phaseTag(g.p.k) ? ` <span class="ptag">${phaseTag(g.p.k)}</span>` : ""}</h2><p class="small" style="margin:-4px 0 8px">${esc(g.p.when)}</p>${g.items.map(c=>itemHtml(c)).join("")}</section>`).join("")}
   </section></div>`;
@@ -1044,7 +1044,7 @@ function simResult(){
 function bfRng(seed){ let a = seed >>> 0; return ()=>{ a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const bfR1 = v => Math.round(v * 10) / 10, bfDe = v => String(v).replace(".", ","), bfF = v => v.toFixed(1);
 let bfUid = 0, bfCur = null, bfStat = { n: 0, ok: 0 }, bfBack = null;
-const BF_LOC = { iri: "Iris", bin: "Bindehaut", hh: "Hornhaut" };
+const BF_LOC = { iri: "Iris", bin: "Bindehaut", hh: "Hornhaut", lid: "Lider" };
 const BF_WARN = {
   iri: { gef: "eigene Gefäße im Herd", gr: "größer als 3 mm", hoehe: "erhaben", pup: "Pupillenverziehung", ect: "Ectropion uveae", aus: "Pigmentaussaat", rand: "ausgefranster, unscharfer Rand", farbe: "ungleichmäßige Farbe" },
   bin: { feed: "erweiterte, geschlängelte Ernährungsgefäße", hoehe: "erhaben, knotig", form: "unregelmäßige Form", rand: "unscharfe Begrenzung", farbe: "ungleichmäßige Farbe" },
@@ -1062,7 +1062,7 @@ function bfPigF(loc){
   return F;
 }
 /* Geometrie der Zeichnungen (viewBox 360 × 240) */
-const BF_G = { iri: { cx: 180, cy: 122, R: 84 }, bin: { cx: 180, cy: 122, R: 62 }, hh: { cx: 180, cy: 122, R: 84 } };
+const BF_G = { iri: { cx: 180, cy: 122, R: 84 }, bin: { cx: 180, cy: 122, R: 62 }, hh: { cx: 180, cy: 122, R: 84 }, lid: { cx: 180, cy: 122, R: 42 } };
 const bfClock = (h, d, g)=>{ const t = h / 12 * Math.PI * 2; return [g.cx + Math.sin(t) * d, g.cy - Math.cos(t) * d]; };
 function bfMake(seed, forced){
   const r = bfRng(seed), pick = a=>a[Math.floor(r() * a.length)];
@@ -1125,25 +1125,144 @@ function bfLesion(c, id, R, pal, extra, over){
     <filter id="bl${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${bfF(R * .12 + 1)}"/></filter>
     <filter id="bu${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${bfF(Math.max(1.6, R * .1))}"/></filter>` };
 }
+/* Lidspalte je Ansicht: linke und rechte Ecke (x), Kontrollpunkt oben und unten (y) */
+const BF_EYE = { iri: [8, 352, -40, 286], hh: [8, 352, -40, 286], bin: [8, 352, -18, 262], lid: [74, 286, 50, 206] };
+/* Hauttöne: hell, Grundton, Schatten; Wimpernfarbe */
+const BF_SKIN = [["#f3d3bd", "#e6b99c", "#c9977a", "#3a2a20"], ["#e8bf9f", "#d9a582", "#b98263", "#2c1f18"], ["#cf9a74", "#bb8460", "#97633f", "#21160f"], ["#97644a", "#7f5139", "#5d3826", "#150e0a"]];
+function bfOut(c, g){
+  const [x0, x1, uy, ly] = BF_EYE[c.loc] || BF_EYE.hh, nasR = c.eye !== "L", s = (x1 - x0) / 344, yn = g.cy + 6.5 * s, yt = g.cy - 1.5 * s;
+  const o = { x0, x1, cx: (x0 + x1) / 2, uy, ly, y0: nasR ? yt : yn, y1: nasR ? yn : yt, nasR };
+  o.pt = (t, up)=>{ const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, d = t * t; return [a * o.x0 + b * o.cx + d * o.x1, a * o.y0 + b * (up ? o.uy : o.ly) + d * o.y1]; };
+  o.tan = (t, up)=>{ const dx = 2 * (1 - t) * (o.cx - o.x0) + 2 * t * (o.x1 - o.cx), dy = 2 * (1 - t) * ((up ? o.uy : o.ly) - o.y0) + 2 * t * (o.y1 - (up ? o.uy : o.ly)); const L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; };
+  o.up = `M${o.x0},${bfF(o.y0)} Q${o.cx},${o.uy} ${o.x1},${bfF(o.y1)}`; o.lo = `M${o.x0},${bfF(o.y0)} Q${o.cx},${o.ly} ${o.x1},${bfF(o.y1)}`;
+  o.clip = `${o.up} Q${o.cx},${o.ly} ${o.x0},${bfF(o.y0)}Z`;
+  o.topY = (o.y0 + 2 * o.uy + o.y1) / 4; o.botY = (o.y0 + 2 * o.ly + o.y1) / 4;
+  return o;
+}
+/* geschwungene Linie als Punktliste */
+function bfMeander(r, x0, y0, x1, y1, amp, n){
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, bend = (r() - .5) * L * .22, p1 = r() * 6.28, p2 = r() * 6.28, f = 1 + r() * 2, pts = [];
+  for(let i = 0; i <= n; i++){ const t = i / n, s = Math.sin(t * Math.PI) * bend + (Math.sin(t * f * Math.PI + p1) * .7 + Math.sin(t * f * 2.3 * Math.PI + p2) * .3) * amp * Math.sin(t * Math.PI * .9 + .15); pts.push([x0 + dx * t + nx * s, y0 + dy * t + ny * s]); }
+  return pts;
+}
+const bfPl = pts=>pts.map((p, i)=>(i ? "L" : "M") + bfF(p[0]) + "," + bfF(p[1])).join("");
+/* Gefäß, das zur Spitze dünner wird */
+function bfTaper(pts, w, col, op){
+  const n = pts.length - 1, a = Math.round(n * .4), b = Math.round(n * .72);
+  return [[0, a, 1], [a, b, .72], [b, n, .45]].map(([i, j, k])=>`<path d="${bfPl(pts.slice(i, j + 1))}" stroke="${col}" stroke-width="${bfF(Math.max(.25, w * k))}" stroke-opacity="${bfF(op)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+}
+/* Bindehautgefäße: aus den Lidwinkeln und unter den Lidern hervor Richtung Limbus; red = Rötung 0–4, limb = limbale Rötung 0–4 */
+function bfConj(r, g, o, mm, red, limb){
+  const k = mm / 12; let deep = "", sup = "", cap = "", lim = "";
+  const n = Math.round(10 + red * 7), wB = (.5 + red * .22) * k;
+  for(let i = 0; i < n; i++){
+    let x0, y0;
+    if(r() < .45){ const left = r() < .5, t = left ? .02 + r() * .1 : .98 - r() * .1, u = .15 + r() * .7, pu = o.pt(t, true), pl = o.pt(t, false); x0 = pu[0] + (pl[0] - pu[0]) * u; y0 = pu[1] + (pl[1] - pu[1]) * u; }
+    else { const t = .1 + r() * .8, up = r() < .55, p = o.pt(t, up); x0 = p[0]; y0 = p[1] + (up ? 3 : -3) * k; }
+    if(Math.hypot(x0 - g.cx, y0 - g.cy) < g.R + 2 * mm) continue;
+    const a = Math.atan2(y0 - g.cy, x0 - g.cx) + (r() - .5) * .45, rr = g.R + (.8 + r() * Math.max(1.2, 4.5 - red * .7)) * mm, x1 = g.cx + Math.cos(a) * rr, y1 = g.cy + Math.sin(a) * rr;
+    const pts = bfMeander(r, x0, y0, x1, y1, (1.4 + r() * 2.4) * k, 12), w = wB * (.55 + r() * .9), dp = r() < .3;
+    const s = dp ? bfTaper(pts, w * 1.3, "#a53a4c", .28 + red * .07) : bfTaper(pts, w, "#c0302d", .36 + red * .1);
+    let br = "";
+    for(let b = 0, nb = 1 + Math.floor(r() * (1.6 + red * .7)); b < nb; b++){ const j = 2 + Math.floor(r() * (pts.length - 5)), [bx, by] = pts[j], aa = Math.atan2(pts[j + 1][1] - by, pts[j + 1][0] - bx) + (r() < .5 ? -1 : 1) * (.4 + r() * .6), L = (1.2 + r() * 2.8) * mm;
+      const q = bfMeander(r, bx, by, bx + Math.cos(aa) * L, by + Math.sin(aa) * L, (.8 + r()) * k, 6); br += bfTaper(q, w * .6, dp ? "#a53a4c" : "#c0302d", dp ? .24 + red * .06 : .3 + red * .09); }
+    if(dp) deep += s + br; else sup += s + br;
+  }
+  for(let i = 0, nc = Math.round(red * red * 5 + red * 4); i < nc; i++){ const t = .08 + r() * .84, p = o.pt(t, r() < .5), q = [g.cx + (p[0] - g.cx) * (.55 + r() * .4), g.cy + (p[1] - g.cy) * (.45 + r() * .45)];
+    if(Math.hypot(q[0] - g.cx, q[1] - g.cy) < g.R + 1.2 * mm) continue; const a = r() * 6.28, L = (.8 + r() * 1.6) * mm;
+    cap += `<path d="${bfPl(bfMeander(r, q[0], q[1], q[0] + Math.cos(a) * L, q[1] + Math.sin(a) * L, 1.1 * k, 5))}" stroke="#c83a36" stroke-width="${bfF(Math.max(.25, .32 * k + red * .05))}" stroke-opacity="${bfF(.25 + red * .1)}" fill="none" stroke-linecap="round"/>`; }
+  const nl = Math.round(44 + limb * 30);
+  for(let i = 0; i < nl; i++){ const a = i / nl * 6.2832 + (r() - .5) * .06, r0 = g.R + .15 * mm, r1 = g.R + (.6 + r() * (1 + limb * .45)) * mm;
+    lim += `<path d="${bfPl(bfMeander(r, g.cx + Math.cos(a) * r1, g.cy + Math.sin(a) * r1, g.cx + Math.cos(a) * r0, g.cy + Math.sin(a) * r0, .5 * k, 4))}" stroke="#c4352f" stroke-width="${bfF(Math.max(.25, (.28 + limb * .09) * k))}" stroke-opacity="${bfF(.12 + limb * .13)}" fill="none" stroke-linecap="round"/>`; }
+  return { deep, sup, cap, lim };
+}
+function bfCaruncle(o, mm, id){
+  const s = o.nasR ? -1 : 1, x = (o.nasR ? o.x1 : o.x0) + s * 2 * mm, y = (o.nasR ? o.y1 : o.y0) + .3 * mm, px = x + s * 2.3 * mm;
+  let d = ""; for(let i = 0; i <= 18; i++){ const a = i / 18 * 6.2832, rr = 1 + Math.sin(a * 3 + 1) * .07 + Math.sin(a * 5) * .05; d += (i ? "L" : "M") + bfF(x + Math.cos(a) * 1.55 * mm * rr) + "," + bfF(y + Math.sin(a) * 1.25 * mm * rr); }
+  return `<path d="M${bfF(px)},${bfF(y - 2.3 * mm)} Q${bfF(px + s * 1 * mm)},${bfF(y)} ${bfF(px)},${bfF(y + 2.3 * mm)}" stroke="#d9978e" stroke-width="${bfF(.6 * mm)}" stroke-opacity=".28" fill="none" filter="url(#b2${id})"/>
+    <path d="${d}Z" fill="url(#cr${id})" filter="url(#b1${id})"/><ellipse cx="${bfF(x - s * .4 * mm)}" cy="${bfF(y - .5 * mm)}" rx="${bfF(.5 * mm)}" ry="${bfF(.3 * mm)}" fill="#fff" opacity=".3" filter="url(#b1${id})"/>`;
+}
+/* Schuppe/Kruste an der Wimpernbasis: unregelmäßig, gelblich-weiß */
+function bfCrust(r, x, y, mm){ let d = ""; const w = (.18 + r() * .3) * mm, h = (.1 + r() * .14) * mm, a = (r() - .5) * .8;
+  for(let i = 0; i <= 9; i++){ const t = i / 9 * 6.2832, rr = .7 + r() * .5, u = Math.cos(t) * w * rr, v = Math.sin(t) * h * rr; d += (i ? "L" : "M") + bfF(x + u * Math.cos(a) - v * Math.sin(a)) + "," + bfF(y + u * Math.sin(a) + v * Math.cos(a)); }
+  return `<path d="${d}Z" fill="${r() < .5 ? "#efe3bd" : "#e6d6a6"}" stroke="#cdb67e" stroke-width=".35" opacity="${bfF(.75 + r() * .2)}"/>`; }
+/* Iris mit Krause, Fasern, Krypten und Furchen; col = [hell, mittel, dunkel, Pupillarzone] */
+function bfIrisArt(g, r, col, id){
+  const R = g.R, rp = R * .32, k = R / 84, P = (a, d)=>[g.cx + Math.cos(a) * d, g.cy + Math.sin(a) * d];
+  let s = "";
+  s += `<g filter="url(#b1${id})">`;
+  for(let i = 0; i < 170; i++){ const a = r() * 6.2832, r0 = rp * (1.03 + r() * .12), r1 = R * (.72 + r() * .26), bd = (r() - .5) * .09, lt = r() < .55, p0 = P(a, r0), pm = P(a + bd, (r0 + r1) / 2), p1 = P(a + bd * .3, r1);
+    s += `<path d="M${bfF(p0[0])},${bfF(p0[1])} Q${bfF(pm[0])},${bfF(pm[1])} ${bfF(p1[0])},${bfF(p1[1])}" stroke="${lt ? "#fff" : "#000"}" stroke-opacity="${bfF(lt ? .07 + r() * .13 : .05 + r() * .11)}" stroke-width="${bfF((.45 + r() * 1.1) * k)}" fill="none"/>`; }
+  s += "</g>";
+  for(let i = 0; i < 3; i++){ const a0 = r() * 6.28, sp = .7 + r() * .9, d = R * (.8 + r() * .12), p0 = P(a0, d), p1 = P(a0 + sp, d);
+    s += `<path d="M${bfF(p0[0])},${bfF(p0[1])} A${bfF(d)},${bfF(d)} 0 0 1 ${bfF(p1[0])},${bfF(p1[1])}" stroke="#000" stroke-opacity=".13" stroke-width="${bfF(.9 * k)}" fill="none"/>`; }
+  let cl = ""; for(let i = 0; i <= 56; i++){ const a = i / 56 * 6.2832 + (r() - .5) * .05, d = R * (.5 + (i % 2 ? .02 + r() * .035 : -.01 - r() * .025) + Math.sin(a * 3) * .012), p = P(a, d); cl += (i ? "L" : "M") + bfF(p[0]) + "," + bfF(p[1]); }
+  s += `<path d="${cl}Z" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="${bfF(2.6 * k)}" stroke-linejoin="round" filter="url(#b1${id})"/><path d="${cl}Z" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="${bfF(.7 * k)}" transform="translate(${bfF(.6 * k)} ${bfF(.6 * k)})"/>`;
+  for(let i = 0, n = 5 + Math.floor(r() * 6); i < n; i++){ const a = r() * 6.2832, d = R * (.53 + r() * .16), L = R * (.03 + r() * .05), W = R * (.012 + r() * .014); let q = "";
+    for(let j = 0; j <= 10; j++){ const t = j / 10 * 6.2832, rr = 1 + (r() - .5) * .35, u = Math.cos(t) * L * rr, v = Math.sin(t) * W * rr; q += (j ? "L" : "M") + bfF(g.cx + Math.cos(a) * (d + u) - Math.sin(a) * v) + "," + bfF(g.cy + Math.sin(a) * (d + u) + Math.cos(a) * v); }
+    s += `<path d="${q}Z" fill="${col[2]}" fill-opacity="${bfF(.55 + r() * .3)}" stroke="#fff" stroke-opacity=".1" stroke-width="${bfF(.6 * k)}" filter="url(#b1${id})"/>`; }
+  return s;
+}
 function bfEye(c, g, irisCol, inner){
-  const id = ++bfUid, r = bfRng(c.seed * 17 + 5), ra = Math.atan2(c.y - g.cy, c.x - g.cx) + Math.PI, uy = c.loc === "bin" ? -18 : -40, ly = c.loc === "bin" ? 262 : 286;
-  let lash = ""; for(let i = 0; i < 30; i++){ const t = .06 + i / 30 * .88, x = (1 - t) * (1 - t) * 8 + 2 * (1 - t) * t * 180 + t * t * 352, y = (1 - t) * (1 - t) * 128 + 2 * (1 - t) * t * uy + t * t * 122; lash += `<path d="M${bfF(x)},${bfF(y - 1)} q${bfF((t - .5) * 10)},-9 ${bfF((t - .5) * 16 + (r() - .5) * 4)},-${bfF(13 + r() * 5)}" stroke="#2c1f18" stroke-width="1.3" fill="none" stroke-linecap="round"/>`; }
-  let fib = ""; for(let i = 0; i < 72; i++){ const a = i / 72 * Math.PI * 2 + r() * .04, r0 = g.R * .34, r1 = g.R * (.9 + r() * .08); fib += `<line x1="${bfF(g.cx + Math.cos(a) * r0)}" y1="${bfF(g.cy + Math.sin(a) * r0)}" x2="${bfF(g.cx + Math.cos(a) * r1)}" y2="${bfF(g.cy + Math.sin(a) * r1)}" stroke="${i % 2 ? "#ffffff" : "#1f2a33"}" stroke-opacity="${i % 2 ? .16 : .12}" stroke-width="${bfF(.8 + r() * 1.2)}"/>`; }
-  let col = ""; for(let i = 0; i <= 40; i++){ const a = i / 40 * Math.PI * 2, rr = g.R * (.5 + (i % 2 ? .03 : -.02)); col += (i ? " L" : "M") + `${bfF(g.cx + Math.cos(a) * rr)},${bfF(g.cy + Math.sin(a) * rr)}`; }
-  let scl = ""; for(let i = 0; i < 8; i++){ const left = i % 2, x0 = left ? 30 + r() * 40 : 290 + r() * 40, y0 = 100 + r() * 50; scl += `<path d="M${bfF(x0)},${bfF(y0)} q${bfF(left ? 25 : -25)},${bfF((r() - .5) * 20)} ${bfF(left ? 50 + r() * 25 : -50 - r() * 25)},${bfF((r() - .5) * 26)}" stroke="#d98b86" stroke-width=".8" fill="none" opacity=".8"/>`; }
-  const mm = g.R * 2 / 12;
+  const id = ++bfUid, r = bfRng(c.seed * 17 + 5), ra = Math.atan2(c.y - g.cy, c.x - g.cx) + Math.PI, mm = g.R * 2 / 12, k = mm / 12, o = bfOut(c, g);
+  const sk = BF_SKIN[c.skin != null ? c.skin : Math.floor(r() * 10) < 4 ? 0 : Math.floor(r() * 10) < 7 ? 1 : r() < .6 ? 2 : 3], col = irisCol.length > 3 ? irisCol : irisCol.concat(irisCol[1]);
+  const red = c.red != null ? c.red : .35 + r() * .5, limb = c.limbRed != null ? c.limbRed : .2 + r() * .4, lm = inner.lidm || 0;
+  const V = bfConj(r, g, o, mm, red, limb), rp = g.R * .32;
+  /* Wimpern: spitz zulaufend, oben in zwei Reihen, unten kürzer */
+  const lashLen = Math.max(15, Math.min(30, mm * 2.3));
+  const lash1 = (x, y, dx, dy, L, w, cu)=>{ const nx = -dy, ny = dx, cx = x + dx * L * .55 + nx * cu * L * .25, cy = y + dy * L * .55 + ny * cu * L * .25, tx = x + dx * L + nx * cu * L * .45, ty = y + dy * L + ny * cu * L * .45;
+    return `M${bfF(x - nx * w / 2)},${bfF(y - ny * w / 2)} Q${bfF(cx - nx * w / 4)},${bfF(cy - ny * w / 4)} ${bfF(tx)},${bfF(ty)} Q${bfF(cx + nx * w / 4)},${bfF(cy + ny * w / 4)} ${bfF(x + nx * w / 2)},${bfF(y + ny * w / 2)}Z`; };
+  let lash = "", crust = "";
+  const lw = Math.max(.9, Math.min(1.9, .12 * mm));
+  for(let row = 0; row < 2; row++) for(let i = 0, n = row ? 18 : 30; i < n; i++){ const t = .07 + (i + r() * .6) / n * .88, [x, y] = o.pt(t, true), [tx, ty] = o.tan(t, true);
+    let a = Math.atan2(-tx, ty); if(Math.sin(a) > 0) a += Math.PI; a += (t - .5) * 1.1 + (r() - .5) * .25;
+    const L = lashLen * (.7 + r() * .4) * (.5 + .5 * Math.sin(Math.PI * t)) * (row ? .8 : 1), cu = (t < .5 ? 1 : -1) * (.5 + r() * .35);
+    lash += `<path d="${lash1(x + tx * (row - .5) * 1.5, y - (1 + row * 1.2) * k, Math.cos(a), Math.sin(a), L, lw * (row ? .85 : 1), cu)}"/>`;
+    if(lm && r() < lm * .13) crust += bfCrust(r, x + (r() - .5) * 2, y - (1 + r() * 1.6) * k, mm); }
+  for(let i = 0, n = 22; i < n; i++){ const t = .14 + (i + r() * .6) / n * .76, [x, y] = o.pt(t, false), [tx, ty] = o.tan(t, false);
+    let a = Math.atan2(-tx, ty); if(Math.sin(a) < 0) a += Math.PI; a -= (t - .5) * 1.1 + (r() - .5) * .3;
+    lash += `<path d="${lash1(x, y + 1.6 * k + lm * .25 * k, Math.cos(a), Math.sin(a), lashLen * (.32 + r() * .18) * (.5 + .5 * Math.sin(Math.PI * t)), lw * .7, (t < .5 ? -1 : 1) * .3)}"/>`;
+    if(lm && r() < lm * .15) crust += bfCrust(r, x + (r() - .5) * 2, y + (1.6 + r() * 1.4) * k, mm * .85); }
+  /* Lidfalte, Brauen (nur in der Lid-Ansicht sichtbar) */
+  const cr = o.pt(.08, true), cr2 = o.pt(.92, true), crY = o.topY - 5.2 * mm;
+  const crease = `M${bfF(cr[0])},${bfF(cr[1] - 1.2 * mm)} Q${o.cx},${bfF(2 * crY - (cr[1] + cr2[1]) / 2 + 1.2 * mm)} ${bfF(cr2[0])},${bfF(cr2[1] - 1.2 * mm)}`;
+  let brow = ""; if(c.loc === "lid"){ for(let i = 0; i < 170; i++){ const t = r(), x = o.x0 - 14 + t * (o.x1 - o.x0 + 28), y = 26 - Math.sin(Math.PI * t) * 14 + (r() - .5) * (9 - Math.abs(t - .4) * 8), a = (o.nasR ? Math.PI * 1.08 : -Math.PI * .08) + (r() - .5) * .3, L = 6 + r() * 6;
+    brow += `<path d="M${bfF(x)},${bfF(y)} q${bfF(Math.cos(a) * L * .5)},${bfF(Math.sin(a) * L * .5 - 1.5)} ${bfF(Math.cos(a) * L)},${bfF(Math.sin(a) * L)}" stroke="${sk[3]}" stroke-width=".7" stroke-opacity="${bfF(.25 + r() * .35)}" fill="none" stroke-linecap="round"/>`; } brow = `<g filter="url(#b1${id})">${brow}</g>`; }
+  /* Hornhautreflex: Fensterreflex gegenüber dem Befund */
+  const rx = g.cx + Math.cos(ra) * g.R * .42, ry = g.cy + Math.sin(ra) * g.R * .42, rw = g.R * .15, rh = g.R * .12;
+  const blue = !!inner.blue, scol = blue ? "#cfe0ff" : sk === BF_SKIN[3] ? "#f6eae0" : "#4a3428";
+  const body = `<rect width="360" height="240" fill="url(#sk${id})"/><rect width="360" height="240" fill="url(#sv${id})"/>${brow}
+    <path d="${crease}" stroke="${sk[2]}" stroke-width="${bfF(1.1 * mm)}" stroke-opacity=".38" fill="none" filter="url(#b3${id})" stroke-linecap="round"/>
+    <path d="${o.up}" stroke="${sk[2]}" stroke-width="${bfF(3 * mm)}" stroke-opacity=".35" fill="none" filter="url(#b3${id})"/>${inner.skin || ""}
+    <g clip-path="url(#ac${id})"><rect width="360" height="240" fill="url(#sg${id})"/>
+      <g filter="url(#b1${id})">${V.deep}</g>${V.sup}${V.cap}<path d="${o.clip}" fill="url(#rd${id})"/>${bfCaruncle(o, mm, id)}${inner.sclera || ""}
+      <circle cx="${g.cx}" cy="${g.cy}" r="${bfF(g.R + .9 * mm)}" fill="none" stroke="#c84a44" stroke-width="${bfF(1.8 * mm)}" stroke-opacity="${bfF(limb * .07)}" filter="url(#b3${id})"/>${V.lim}
+      <circle cx="${g.cx}" cy="${g.cy}" r="${g.R}" fill="url(#ig${id})"/>${bfIrisArt(g, r, col, id)}${inner.iris || ""}
+      ${inner.pupil || `<circle cx="${g.cx}" cy="${g.cy}" r="${bfF(rp)}" fill="url(#pp${id})"/><circle cx="${g.cx}" cy="${g.cy}" r="${bfF(rp + .8 * k)}" fill="none" stroke="#3a2618" stroke-width="${bfF(1.5 * k)}" stroke-opacity=".75"/>`}${inner.top || ""}
+      <circle cx="${g.cx}" cy="${g.cy}" r="${bfF(g.R + 1.6 * k)}" fill="none" stroke="#cdd5da" stroke-width="${bfF(4 * k)}" stroke-opacity=".38" filter="url(#b2${id})"/>
+      <circle cx="${g.cx}" cy="${g.cy}" r="${bfF(g.R - .6 * k)}" fill="none" stroke="#1d2328" stroke-width="${bfF(3.2 * k)}" stroke-opacity=".5" filter="url(#b1${id})"/>
+      <circle cx="${g.cx}" cy="${g.cy}" r="${g.R}" fill="url(#cs${id})"/>
+      <rect x="${bfF(rx - rw / 2)}" y="${bfF(ry - rh / 2)}" width="${bfF(rw)}" height="${bfF(rh)}" rx="${bfF(rw * .28)}" fill="#fff" opacity=".88" filter="url(#b1${id})"/>
+      <rect width="360" height="240" fill="url(#ls${id})"/><path d="${o.clip}" fill="none" stroke="#3b2a22" stroke-width="${bfF(2.2 * mm)}" stroke-opacity=".28" filter="url(#b3${id})"/>
+      <path d="${o.lo}" fill="none" stroke="#fff" stroke-width="${bfF(.18 * mm)}" stroke-opacity=".38" transform="translate(0 ${bfF(-.28 * mm)})"/></g>
+    <path d="${o.lo}" fill="none" stroke="${lm ? "#c4594f" : "#d4968a"}" stroke-width="${bfF((.5 + lm * .16) * mm)}" stroke-opacity="${lm ? bfF(.7 + lm * .07) : .55}" transform="translate(0 ${bfF(.25 * mm)})"/>
+    <path d="${o.up}" fill="none" stroke="${lm ? "#b8483f" : sk[2]}" stroke-width="${bfF((.35 + lm * .12) * mm)}" stroke-opacity="${lm ? bfF(.35 + lm * .1) : .5}" transform="translate(0 ${bfF(-.45 * mm)})"/>
+    <path d="${o.up}" fill="none" stroke="${sk[3]}" stroke-width="${bfF(Math.max(1.2, .3 * mm))}" stroke-opacity=".85"/>${inner.lids || ""}<g fill="${sk[3]}">${lash}</g>${crust}`;
   return `<svg viewBox="0 0 360 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${BF_LOC[c.loc]}, ${c.eye === "R" ? "rechtes" : "linkes"} Auge">
-    <defs><clipPath id="ac${id}"><path d="M8,128 Q180,${uy} 352,122 Q180,${ly} 8,128Z"/></clipPath>
-      <radialGradient id="ig${id}"><stop offset=".3" stop-color="${irisCol[0]}"/><stop offset=".85" stop-color="${irisCol[1]}"/><stop offset="1" stop-color="${irisCol[2]}"/></radialGradient>
-      <radialGradient id="sg${id}" cx="50%" cy="50%" r="60%"><stop offset=".5" stop-color="#f8f4ee"/><stop offset="1" stop-color="#e6d6cc"/></radialGradient>${inner.defs || ""}</defs>
-    <rect width="360" height="240" fill="#e2b496"/>
-    <g clip-path="url(#ac${id})"><rect width="360" height="240" fill="url(#sg${id})"/>${scl}${inner.sclera || ""}
-      <circle cx="${g.cx}" cy="${g.cy}" r="${g.R}" fill="url(#ig${id})"/>${fib}<path d="${col}Z" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="2"/>
-      ${inner.iris || ""}${inner.pupil || `<circle cx="${g.cx}" cy="${g.cy}" r="${bfF(g.R * .32)}" fill="#0b0b0c"/>`}${inner.top || ""}
-      <circle cx="${g.cx}" cy="${g.cy}" r="${g.R + 1}" fill="none" stroke="#3b3f44" stroke-opacity=".35" stroke-width="3"/>
-      <ellipse cx="${bfF(g.cx + Math.cos(ra) * g.R * .5)}" cy="${bfF(g.cy + Math.sin(ra) * g.R * .5)}" rx="${bfF(g.R * .06)}" ry="${bfF(g.R * .09)}" fill="#fff" opacity=".8"/></g>
-    <path d="M8,128 Q180,${uy} 352,122" fill="none" stroke="#b07a62" stroke-width="5"/><path d="M8,128 Q180,${ly} 352,122" fill="none" stroke="#c38c74" stroke-width="4"/>${lash}
-    <g font-family="sans-serif" font-size="10" fill="#4a3428" class="bfscale"><line x1="296" y1="226" x2="${bfF(296 + 2 * mm)}" y2="226" stroke="#4a3428" stroke-width="2"/><text x="${bfF(296 + mm)}" y="219" text-anchor="middle">2 mm</text><text x="8" y="232" font-size="11">${c.eye}</text></g></svg>`;
+    <defs><clipPath id="ac${id}"><path d="${o.clip}"/></clipPath>
+      <filter id="b1${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${bfF(.5 * k + .25)}"/></filter><filter id="b2${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${bfF(1.2 * k + .4)}"/></filter><filter id="b3${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${bfF(2.6 * k + .6)}"/></filter>
+      <linearGradient id="sk${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sk[0]}"/><stop offset=".55" stop-color="${sk[1]}"/><stop offset="1" stop-color="${sk[0]}"/></linearGradient>
+      <radialGradient id="sv${id}" cx="${bfF(o.cx / 360 * 100)}%" cy="51%" r="62%"><stop offset=".45" stop-color="${sk[2]}" stop-opacity=".18"/><stop offset=".75" stop-color="${sk[2]}" stop-opacity="0"/><stop offset="1" stop-color="${sk[2]}" stop-opacity=".25"/></radialGradient>
+      <radialGradient id="sg${id}" gradientUnits="userSpaceOnUse" cx="${g.cx}" cy="${g.cy}" r="${bfF((o.x1 - o.x0) * .55)}"><stop offset="${bfF(g.R / ((o.x1 - o.x0) * .55))}" stop-color="#f9f6f1"/><stop offset=".75" stop-color="#f1e7df"/><stop offset="1" stop-color="#e3cfc4"/></radialGradient>
+      <radialGradient id="rd${id}" gradientUnits="userSpaceOnUse" cx="${g.cx}" cy="${g.cy}" r="${bfF((o.x1 - o.x0) * .5)}"><stop offset="${bfF(g.R / ((o.x1 - o.x0) * .5))}" stop-color="#d9463f" stop-opacity="${bfF(red * .03)}"/><stop offset="1" stop-color="#cf3d38" stop-opacity="${bfF(.04 + red * .07 + red * red * .012)}"/></radialGradient>
+      <radialGradient id="cr${id}"><stop offset="0" stop-color="#eebcb1"/><stop offset=".65" stop-color="#dd9e94"/><stop offset="1" stop-color="#c98880" stop-opacity=".85"/></radialGradient>
+      <radialGradient id="ig${id}"><stop offset=".3" stop-color="${col[3]}"/><stop offset=".43" stop-color="${col[3]}"/><stop offset=".55" stop-color="${col[0]}"/><stop offset=".82" stop-color="${col[1]}"/><stop offset=".95" stop-color="${col[2]}"/><stop offset="1" stop-color="#1b2024"/></radialGradient>
+      <radialGradient id="pp${id}"><stop offset="0" stop-color="#151515"/><stop offset="1" stop-color="#050505"/></radialGradient>
+      <radialGradient id="cs${id}" cx="35%" cy="28%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="ls${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${bfF(o.topY)}" x2="0" y2="${bfF(o.topY + g.R * .55)}"><stop offset="0" stop-color="#2a1a12" stop-opacity=".42"/><stop offset="1" stop-color="#2a1a12" stop-opacity="0"/></linearGradient>
+      ${blue ? `<filter id="fb${id}"><feColorMatrix type="matrix" values=".01 .02 .004 0 0  .035 .07 .014 0 .015  .11 .22 .04 0 .035  0 0 0 1 0"/></filter>` : ""}${inner.defs || ""}</defs>
+    ${blue ? `<g filter="url(#fb${id})">${body}</g>` : body}${inner.over ? `<g clip-path="url(#ac${id})">${inner.over}</g>` : ""}
+    <g font-family="sans-serif" font-size="10" fill="${scol}" class="bfscale"><line x1="296" y1="226" x2="${bfF(296 + 2 * mm)}" y2="226" stroke="${scol}" stroke-width="2"/><text x="${bfF(296 + mm)}" y="219" text-anchor="middle">2 mm</text><text x="8" y="232" font-size="11">${c.eye}</text></g></svg>`;
 }
 function bfIris(c){
   const g = BF_G.iri, r = bfRng(c.seed * 19 + 11), R = c.size * c.mm / 2, pal = ["#a8723f", "#4e2e1a", "#7e522f", "#d8c0a6", "#35200f", "#b98a5c", "#5c3a22"];
@@ -1210,7 +1329,7 @@ const bfUV = (g, a, u, v)=>[g.cx + Math.cos(a) * u - Math.sin(a) * v, g.cy + Mat
 const bfNas = c=>c.eye === "R" ? 3 : 9, bfTmp = c=>c.eye === "R" ? 9 : 3;
 const bfInt = (r, a, b)=>a + Math.floor(r() * (b - a + 1));
 const bfBlurF = (id, s)=>`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${bfF(s)}"/></filter>`;
-const BF_IRISC = [["#a3b7c4", "#6f8ba0", "#3b5263"], ["#b3bd8e", "#7f9160", "#455233"], ["#b8c0c4", "#8a979e", "#4b565c"], ["#8e6a48", "#6a4a30", "#3a2817"]];
+const BF_IRISC = [["#a9c3d6", "#6e8fa8", "#34495b", "#9c9a7e"], ["#b5c08a", "#7c8f58", "#3f4d2c", "#a8843f"], ["#bcc6cc", "#8c9aa3", "#4b5860", "#a39a84"], ["#a7774a", "#7a5030", "#3e2716", "#5e3a1f"], ["#b89a5c", "#8a6d3b", "#4a3820", "#7a4f24"], ["#6e4a30", "#4a2f1c", "#24160c", "#3a2414"]];
 const bfCorneaClip = (id, g, rr)=>`<clipPath id="${id}"><circle cx="${g.cx}" cy="${g.cy}" r="${bfF(rr == null ? g.R : rr)}"/></clipPath>`;
 /* Lage auf der Bindehaut wie beim Nävus: Abstand zum Limbus wird nachgemessen */
 function bfPlaceBin(c, r, g){
@@ -1220,7 +1339,7 @@ function bfPlaceBin(c, r, g){
   for(let k = 0; k < 3; k++){ d += want - gap(); [c.x, c.y] = bfClock(c.hour, d, g); }
   c.limb = bfR1(gap() / mm);
 }
-function bfIrisCol(r, brown){ return BF_IRISC[Math.floor(r() * (brown ? 4 : 3))]; }
+function bfIrisCol(r, brown){ return BF_IRISC[Math.floor(r() * (brown ? 6 : 3))]; }
 
 function bfZyste(c){
   const g = BF_G.bin, r = bfRng(c.seed * 29 + 3), R = c.size * c.mm / 2, id = ++bfUid, a = Math.atan2(c.y - g.cy, c.x - g.cx), path = bfBlob(c, R);
@@ -1259,19 +1378,26 @@ function bfPteryg(c){
   for(let i = 0; i < n; i++){ const f = (i + .5) / n * 2 - 1, [x0, y0] = bfUV(g, a, ub, f * hb * .92), [x1, y1] = bfUV(g, a, ua + (un - ua) * (.22 + r() * .3), f * hn * .5), w = .8 + r() * .6, dd = bfWorm(r, x0, y0, x1, y1, .6, 1.2 + r());
     ves += bfVessel(dd, w, .85); vesH += bfVessel(dd, w * .8, .45); }
   const [s0x, s0y] = bfUV(g, a, ua - .35 * mm, -hn * .75), [s1x, s1y] = bfUV(g, a, ua - .35 * mm, hn * .75), [scx, scy] = bfUV(g, a, ua - .9 * mm, 0);
-  const sclera = `<path d="${d}" fill="#e9a8a0" opacity=".55"/><g clip-path="url(#pc${id})">${ves}</g><path d="${d}" fill="none" stroke="#d58c82" stroke-width=".8" opacity=".55"/>`;
+  const [gx0, gy0] = bfUV(g, a, ub, 0), [gx1, gy1] = bfUV(g, a, ua, 0), [mx0, my0] = bfUV(g, a, ub * .9 + un * .1, 0), [mx1, my1] = bfUV(g, a, un, 0);
+  const sclera = `<path d="${d}" fill="url(#pg${id})" filter="url(#pe${id})"/><path d="M${bfF(mx0)},${bfF(my0)} L${bfF(mx1)},${bfF(my1)}" stroke="#fff" stroke-width="${bfF(hb * .5)}" stroke-opacity=".18" stroke-linecap="round" filter="url(#pf${id})"/><g clip-path="url(#pc${id})">${ves}</g>`;
   const top = `<g clip-path="url(#cc${id})"><g clip-path="url(#pc${id})"><path d="${d}" fill="#ebe5df" opacity=".8" filter="url(#pf${id})"/>${vesH}</g>${c.stocker ? `<path d="M${bfF(s0x)},${bfF(s0y)} Q${bfF(scx)},${bfF(scy)} ${bfF(s1x)},${bfF(s1y)}" fill="none" stroke="#9a6f3e" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>` : ""}</g>`;
-  const defs = `<clipPath id="pc${id}"><path d="${d}"/></clipPath>${bfCorneaClip("cc" + id, g)}${bfBlurF("pf" + id, 1.2)}`;
+  const defs = `<clipPath id="pc${id}"><path d="${d}"/></clipPath>${bfCorneaClip("cc" + id, g)}${bfBlurF("pf" + id, 1.2)}${bfBlurF("pe" + id, .7)}<linearGradient id="pg${id}" gradientUnits="userSpaceOnUse" x1="${bfF(gx0)}" y1="${bfF(gy0)}" x2="${bfF(gx1)}" y2="${bfF(gy1)}"><stop offset="0" stop-color="#e49a92" stop-opacity=".55"/><stop offset=".55" stop-color="#e6aaa2" stop-opacity=".8"/><stop offset="1" stop-color="#eee3dc" stop-opacity=".92"/></linearGradient>`;
+  c.red = c.red != null ? c.red : .9;
   return bfEye(c, g, bfIrisCol(r, true), { defs, sclera, top });
 }
 function bfHypo(c){
-  const g = BF_G.bin, r = bfRng(c.seed * 43 + 1), id = ++bfUid, R = c.size * c.mm / 2, path = bfBlob(c, R);
-  let patch = ""; for(let i = 0; i < 4; i++){ const [x, y] = bfInside(c, r, R * .55); patch += `<ellipse cx="${bfF(x)}" cy="${bfF(y)}" rx="${bfF(R * (.25 + r() * .25))}" ry="${bfF(R * (.18 + r() * .2))}" fill="${i % 2 ? "#e2363c" : "#8a0b12"}" opacity="${i % 2 ? .3 : .4}" filter="url(#hp${id})"/>`; }
-  const tx = -Math.sin(Math.atan2(c.y - g.cy, c.x - g.cx)), ty = Math.cos(Math.atan2(c.y - g.cy, c.x - g.cx));
-  let over = ""; for(let i = 0; i < 2; i++){ const off = (i ? .35 : -.25) * R, x0 = c.x - tx * R * 1.3 + ty * off, y0 = c.y - ty * R * 1.3 - tx * off; over += `<path d="${bfWorm(r, x0, y0, c.x + tx * R * 1.3 + ty * off * .4, c.y + ty * R * 1.3 - tx * off * .4, .8, 1.2)}" fill="none" stroke="#7a0c12" stroke-width=".55" opacity=".4"/>`; }
-  const sclera = `<g clip-path="url(#hc${id})"><g filter="url(#hb${id})"><path d="${path}" fill="#c4161e" opacity=".93"/>${patch}</g><g clip-path="url(#hl${id})">${over}</g></g>`;
-  const rr = g.R + .25 * c.mm;
-  const defs = `<clipPath id="hc${id}"><path d="M0,0 H360 V240 H0Z M${bfF(g.cx - rr)},${g.cy} a${bfF(rr)},${bfF(rr)} 0 1,0 ${bfF(rr * 2)},0 a${bfF(rr)},${bfF(rr)} 0 1,0 ${bfF(-rr * 2)},0" clip-rule="evenodd"/></clipPath><clipPath id="hl${id}"><path d="${bfBlob(c, R * .95)}"/></clipPath>${bfBlurF("hb" + id, .6)}${bfBlurF("hp" + id, R * .12 + 2)}`;
+  const g = BF_G.bin, r = bfRng(c.seed * 43 + 1), id = ++bfUid, mm = c.mm, a0 = bfAng(c.hour), span = c.size * mm / (g.R + 2 * mm), dep = c.size * .5 * mm;
+  const ph = [r() * 6.28, r() * 6.28, r() * 6.28]; let d = "";
+  for(let i = 0; i <= 40; i++){ const u = i / 40, t = a0 - span / 2 + u * span, rr = g.R + .2 * mm + dep * Math.pow(Math.sin(Math.PI * u), .55) * (1 + .16 * Math.sin(u * 7 + ph[0]) + .08 * Math.sin(u * 17 + ph[1])); d += (i ? "L" : "M") + bfF(g.cx + Math.cos(t) * rr) + "," + bfF(g.cy + Math.sin(t) * rr); }
+  for(let i = 40; i >= 0; i--){ const t = a0 - span / 2 + i / 40 * span; d += "L" + bfF(g.cx + Math.cos(t) * (g.R - mm)) + "," + bfF(g.cy + Math.sin(t) * (g.R - mm)); }
+  let patch = ""; for(let i = 0; i < 6; i++){ const t = a0 + (r() - .5) * span * .8, rr = g.R + dep * (.2 + r() * .55), x = g.cx + Math.cos(t) * rr, y = g.cy + Math.sin(t) * rr;
+    patch += `<ellipse cx="${bfF(x)}" cy="${bfF(y)}" rx="${bfF(dep * (.18 + r() * .25))}" ry="${bfF(dep * (.12 + r() * .2))}" fill="${i % 2 ? "#e8343a" : "#8e0c14"}" opacity="${i % 2 ? .35 : .4}" filter="url(#hp${id})"/>`; }
+  let over = ""; for(let i = 0; i < 4; i++){ const t = a0 + (r() - .5) * span * .9, x0 = g.cx + Math.cos(t) * (g.R + dep * 1.4), y0 = g.cy + Math.sin(t) * (g.R + dep * 1.4), x1 = g.cx + Math.cos(t + (r() - .5) * .2) * (g.R + .6 * mm), y1 = g.cy + Math.sin(t + (r() - .5) * .2) * (g.R + .6 * mm);
+    over += `<path d="${bfPl(bfMeander(r, x0, y0, x1, y1, 1.5, 10))}" fill="none" stroke="#7a0c12" stroke-width=".6" stroke-opacity=".45" stroke-linecap="round"/>`; }
+  const sclera = `<g clip-path="url(#hc${id})"><g filter="url(#hb${id})"><path d="${d}Z" fill="url(#hg${id})"/>${patch}</g>${over}</g>`;
+  const rr = g.R + .15 * mm;
+  const defs = `<radialGradient id="hg${id}" gradientUnits="userSpaceOnUse" cx="${bfF(c.x)}" cy="${bfF(c.y)}" r="${bfF(dep * 1.3)}"><stop offset="0" stop-color="#a8101a"/><stop offset=".7" stop-color="#cf1f27"/><stop offset="1" stop-color="#de3a3c" stop-opacity=".85"/></radialGradient>
+    <clipPath id="hc${id}"><path d="M0,0 H360 V240 H0Z M${bfF(g.cx - rr)},${g.cy} a${bfF(rr)},${bfF(rr)} 0 1,0 ${bfF(rr * 2)},0 a${bfF(rr)},${bfF(rr)} 0 1,0 ${bfF(-rr * 2)},0" clip-rule="evenodd"/></clipPath>${bfBlurF("hb" + id, .9)}${bfBlurF("hp" + id, dep * .12 + 1.5)}`;
   return bfEye(c, g, bfIrisCol(r, true), { defs, sclera });
 }
 function bfArcus(c){
@@ -1311,8 +1437,8 @@ function bfInfil(c){
   const fr = g.R + 1.6 * mm, f0 = bfPol(g, a - .8, fr), f1 = bfPol(g, a + .8, fr);
   let sclera = `<rect width="360" height="240" fill="#ef9f9f" opacity=".1"/><circle cx="${g.cx}" cy="${g.cy}" r="${bfF(fr)}" fill="none" stroke="#bf3445" stroke-width="${bfF(3.4 * mm)}" opacity=".34" filter="url(#if${id})"/><path d="M${bfXY(f0)} A${bfF(fr)},${bfF(fr)} 0 0 1 ${bfXY(f1)}" fill="none" stroke="#bf3445" stroke-width="${bfF(2.6 * mm)}" opacity=".3" filter="url(#if${id})"/>`;
   for(let i = 0; i < 18; i++){ const t = i / 18 * Math.PI * 2 + (r() - .5) * .25, [x0, y0] = bfPol(g, t, g.R + .3 * mm), [x1, y1] = bfPol(g, t + (r() - .5) * .1, g.R + (2.5 + r() * 2.8) * mm); sclera += bfVessel(bfWorm(r, x0, y0, x1, y1, .4, 1), .65 + r() * .35, .75); }
-  const top = `<circle cx="${bfF(c.x)}" cy="${bfF(c.y)}" r="${bfF(R * 2.3)}" fill="#e6eaea" opacity=".45" filter="url(#ih${id})"/><path d="${bfBlob(c, R)}" fill="#fbfbf7" opacity=".96" filter="url(#ic${id})"/>`;
-  const defs = bfBlurF("if" + id, 4) + bfBlurF("ih" + id, R * .5 + 1.6) + bfBlurF("ic" + id, .9);
+  const top = `<circle cx="${bfF(c.x)}" cy="${bfF(c.y)}" r="${bfF(R * 2.6)}" fill="#dfe3e1" opacity=".5" filter="url(#ih${id})"/><path d="${bfBlob(c, R * 1.25)}" fill="#ecebe1" opacity=".75" filter="url(#ih${id})"/><path d="${bfBlob(c, R)}" fill="#f4f2e6" opacity=".95" filter="url(#ic${id})"/>`;
+  const defs = bfBlurF("if" + id, 4) + bfBlurF("ih" + id, R * .5 + 1.6) + bfBlurF("ic" + id, 1.3);
   return bfEye(c, g, bfIrisCol(r, true), { defs, sclera, top });
 }
 function bfEphel(c){
@@ -1362,7 +1488,7 @@ const BF_T = {
       [c.x, c.y] = bfPol(g, bfAng(c.hour), g.R + (c.gap + c.size / 2) * c.mm); c.vorg = 0; c.age = bfInt(r, 42, 76); c.anam = `${c.who}, ${c.age} Jahre, ist beruflich viel im Freien. Keine Beschwerden.`; },
     draw: bfPingu,
     doc: c=>`${c.eye}: Bindehaut in der Lidspalte, ${c.hour} Uhr (${bfSide(c)}), limbusnah, endet vor dem Limbus; ca. ${bfDe(bfR1(c.size))} mm lang; gelblich-weiß, leicht erhaben, Hornhaut frei.`,
-    kp: c=>[[bfLageTxt(c) + ", in der Lidspalte", bfLageRe(c)], ["Merkmale: gelblich-weiß, leicht erhaben", /gelb|weiss|erhaben|verdick|fett/], ["Endet vor dem Limbus, nicht auf der Hornhaut", (n, raw)=>bfParseF(c, BF_FD.hhb, raw).ok], ["Vorgehen: harmlos, UV-Schutz; bei Reizung Tränenersatz oder Augenarzt", bfVorgM(c, /sonnenbrille|traenenersatz|harmlos/)]] },
+    kp: c=>[[bfLageTxt(c) + ", in der Lidspalte", bfLageRe(c)], ["Merkmale: gelblich-weiß, leicht erhaben", /gelb|weiss|erhaben|verdick|fett/], ["Endet vor dem Limbus, nicht auf der Hornhaut", (n, raw)=>bfOpt(BF_HHB, raw) === 0], ["Vorgehen: harmlos, UV-Schutz; bei Reizung Tränenersatz oder Augenarzt", bfVorgM(c, /sonnenbrille|traenenersatz|harmlos/)]] },
   pterygium: { name: "Pterygium", loc: "bin", syn: ["pterygium", "pterigium", "pterygion", "fluegelfell", "flugelfell"], sim: ["pinguecula", "neovask", "zyste"], f: ["lage", "hhb", "aus"],
     merk: "Dreieckige, gefäßreiche Bindehautfalte, die meist von nasal über den Limbus auf die Hornhaut wächst. Kopf grauweiß auf der Hornhaut, davor manchmal eine bräunliche Linie. Ursache u. a. UV-Licht.",
     vorgT: ()=>"Zum Augenarzt zur Abklärung und Kontrolle. Wächst es Richtung Pupille, kann es das Sehen stören und einen Astigmatismus machen; dann wird es operiert. UV-Schutz empfehlen.",
@@ -1372,12 +1498,12 @@ const BF_T = {
       c.vorg = 1; c.age = bfInt(r, 48, 76); c.anam = `${c.who}, ${c.age} Jahre, hat jahrelang im Freien gearbeitet. Bemerkt seit Längerem ein „Häutchen“ am Auge.`; },
     draw: bfPteryg,
     doc: c=>`${c.eye}: dreieckige, gefäßreiche Bindehautfalte von ${bfSide(c)} (${c.hour} Uhr), reicht ca. ${bfDe(bfR1(c.ext))} mm über den Limbus auf die Hornhaut; Kopf grauweiß${c.stocker ? ", davor bräunliche Linie" : ""}.`,
-    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: dreieckige, gefäßreiche Bindehautfalte", /dreieck|gefaess|falte|fleischig|keil/], [`Wächst über den Limbus auf die Hornhaut (ca. ${bfDe(bfR1(c.ext))} mm)`, (n, raw)=>bfParseF(c, BF_FD.hhb, raw).ok || bfMmClose(raw, c.ext)], ["Vorgehen: zum Augenarzt (Kontrolle, ggf. OP), UV-Schutz", bfVorgM(c, BF_RE.arzt)]] },
-  hyposphagma: { name: "Hyposphagma", loc: "bin", syn: ["hyposphagma", "hyposphagmen", "unterblutung", "bindehautunterblutung", "einblutung", "bindehautblutung", "subkonjunktivaleblutung", "blutunterlaufen", "blutungunterderbindehaut"], sim: ["melanom_bh", "infiltrat", "pterygium"], f: ["lage"],
+    kp: c=>[[bfLageTxt(c), bfLageRe(c)], ["Merkmale: dreieckige, gefäßreiche Bindehautfalte", /dreieck|gefaess|falte|fleischig|keil/], [`Wächst über den Limbus auf die Hornhaut (ca. ${bfDe(bfR1(c.ext))} mm)`, (n, raw)=>bfOpt(BF_HHB, raw) === 1 || bfMmClose(raw, c.ext)], ["Vorgehen: zum Augenarzt (Kontrolle, ggf. OP), UV-Schutz", bfVorgM(c, BF_RE.arzt)]] },
+  hyposphagma: { name: "Hyposphagma", loc: "bin", syn: ["hyposphagma", "hyposphagmen", "unterblutung", "bindehautunterblutung", "einblutung", "bindehautblutung", "subkonjunktivaleblutung", "blutunterlaufen", "blutungunterderbindehaut"], sim: ["rotung", "melanom_bh", "pterygium"], f: ["lage"],
     merk: "Flächige, hellrote Blutung unter der Bindehaut, scharf begrenzt, flach, endet am Limbus. Meist ohne Schmerzen und ohne Sehverschlechterung, z. B. nach Pressen, Husten, Reiben, bei Bluthochdruck oder Blutverdünnern.",
     vorgT: ()=>"Kunden beruhigen; es heilt meist in 1–3 Wochen von selbst (Farbe wird gelblich). Zum Arzt bei Unfall, Schmerzen, Sehverschlechterung oder wenn es öfter vorkommt (Blutdruck, Gerinnung prüfen lassen).",
     make(c, r, pick, g){ c.hour = pick([3, 3, 9, 9, 2, 4, 8, 10]); c.size = 6.5 + r() * 4; c.form = 1; c.shape = Array.from({ length: 5 }, (_, j)=>[(r() - .5) * (j < 2 ? .22 : .06), r() * 6.28]);
-      [c.x, c.y] = bfPol(g, bfAng(c.hour), g.R + c.size * c.mm * .2); c.rot = bfAng(c.hour) + Math.PI / 2; c.zoom = { x: c.x, y: c.y, w: Math.min(360, Math.max(150, c.size * c.mm * 1.8)) };
+      [c.x, c.y] = bfPol(g, bfAng(c.hour), g.R + c.size * c.mm * .25); c.rot = bfAng(c.hour) + Math.PI / 2; c.zoom = { x: c.x, y: c.y, w: Math.min(360, Math.max(150, c.size * c.mm * 1.8)) };
       c.vorg = 0; c.age = bfInt(r, 50, 82); c.anam = `${c.who}, ${c.age} Jahre, hat es heute Morgen im Spiegel bemerkt. Keine Schmerzen, kein Unfall, Sehen unverändert.`; },
     draw: bfHypo,
     doc: c=>`${c.eye}: flächige, hellrote Blutung unter der Bindehaut, um ${c.hour} Uhr (${bfSide(c)}), ca. ${Math.round(c.size)} mm, scharf begrenzt, flach, reicht bis an den Limbus; Hornhaut klar.`,
@@ -1394,7 +1520,7 @@ const BF_T = {
   neovask: { atlasZoom: true, name: "Hornhaut-Neovaskularisation", loc: "hh", syn: ["neovaskularisation", "neovaskularisierung", "vaskularisation", "gefaesseinsprossung", "einsprossung", "gefaesseinwachsung", "eingewachsenegefaesse", "pannus", "mikropannus"], sim: ["pterygium", "arcus", "infiltrat"], f: ["lage", "tief"],
     merk: "Gefäße wachsen vom Limbus in die sonst gefäßfreie, klare Hornhaut, deutlich über den normalen Gefäßsaum am Limbus hinaus. Bei Kontaktlinsenträgern ein Zeichen für Sauerstoffmangel.",
     vorgT: ()=>"Dokumentieren (Lage, Einwachstiefe in mm, Foto, Grading). KL-Versorgung ändern: Tragezeit verkürzen, Material mit hoher Sauerstoffdurchlässigkeit (Silikonhydrogel oder formstabil). Augenarzt einbeziehen.",
-    make(c, r, pick, g){ c.hour = pick([2, 3, 4, 8, 9, 10, 5, 7]); c.tief = r() < .5 ? 1 : 2; c.depth = c.tief === 1 ? 1.2 + r() * .6 : 2.3 + r() * 1.2; c.span = .4 + r() * .3;
+    make(c, r, pick, g){ c.red = 1 + r() * .6; c.limbRed = 1.6; c.hour = pick([2, 3, 4, 8, 9, 10, 5, 7]); c.tief = r() < .5 ? 1 : 2; c.depth = c.tief === 1 ? 1.2 + r() * .6 : 2.3 + r() * 1.2; c.span = .4 + r() * .3;
       const a = bfAng(c.hour); [c.x, c.y] = bfPol(g, a, g.R - c.depth * c.mm / 2); c.size = c.depth + 2; const [zx, zy] = bfPol(g, a, g.R - c.depth * c.mm * .35); c.zoom = { x: zx, y: zy, w: Math.max(150, (c.depth + 6) * c.mm) };
       c.vorg = 1; c.age = bfInt(r, 26, 52); c.anam = `${c.who}, ${c.age} Jahre, trägt seit vielen Jahren weiche Monatslinsen, oft 14 Stunden am Tag.`; },
     draw: bfNeo,
@@ -1409,10 +1535,10 @@ const BF_T = {
     draw: bfNarbe,
     doc: c=>`${c.eye}: umschriebene grauweiße Trübung der Hornhaut, ${c.hour} Uhr (${bfSide(c)}), mittlere Peripherie; ca. ${bfDe(bfR1(c.size))} mm, flach, ${c.rand ? "unscharf" : "scharf"} begrenzt; Auge reizfrei.`,
     kp: c=>[[bfLageTxt(c), bfLageRe(c)], [`Größe ca. ${bfDe(bfR1(c.size))} mm`, bfMmM(c.size)], ["Merkmale: grauweiß, flach, Auge reizfrei", /grau|weiss|flach|reizfrei|ruhig|alt/], ["Vorgehen: dokumentieren, Visus prüfen; bei Rötung oder Schmerz sofort zum Augenarzt", bfVorgM(c, /visus|sehschaerfe/)]] },
-  infiltrat: { atlasZoom: true, name: "Hornhautinfiltrat (Keratitis-Verdacht)", loc: "hh", syn: ["infiltrat", "infiltrate", "keratitis", "hornhautentzuendung", "ulkus", "ulcus", "ulcuscorneae", "hornhautgeschwuer", "hornhautulkus"], sim: ["narbe", "arcus", "neovask"], f: ["lage"],
+  infiltrat: { atlasZoom: true, name: "Hornhautinfiltrat (Keratitis-Verdacht)", loc: "hh", syn: ["infiltrat", "infiltrate", "keratitis", "hornhautentzuendung", "ulkus", "ulcus", "ulcuscorneae", "hornhautgeschwuer", "hornhautulkus"], sim: ["stippung", "narbe", "limbal"], f: ["lage"],
     merk: "Weißlicher, unscharf begrenzter Fleck in der Hornhaut mit Rötung rund um den Limbus (ziliare Injektion). Dazu oft Schmerzen, Lichtscheu, Tränen. Bei Kontaktlinsenträgern Verdacht auf eine (mikrobielle) Keratitis.",
     vorgT: ()=>"Notfall: Kontaktlinse sofort herausnehmen und nicht wieder einsetzen, noch am selben Tag zum Augenarzt. Linse und Behälter mitgeben.",
-    make(c, r, pick, g){ c.size = .7 + r() * 1.1; c.hour = bfInt(r, 1, 12); c.form = 0; c.shape = Array.from({ length: 5 }, (_, j)=>[(r() - .5) * .18 / (1 + j * .35), r() * 6.28]); c.rot = r() * Math.PI;
+    make(c, r, pick, g){ c.size = 1 + r() * 1.2; c.red = 1.8 + r() * .8; c.limbRed = 2.5; c.hour = bfInt(r, 1, 12); c.form = 0; c.shape = Array.from({ length: 5 }, (_, j)=>[(r() - .5) * .18 / (1 + j * .35), r() * 6.28]); c.rot = r() * Math.PI;
       [c.x, c.y] = bfPol(g, bfAng(c.hour), g.R * (r() < .6 ? .7 + r() * .12 : .35 + r() * .2)); c.zoom = { x: c.x, y: c.y, w: 150 };
       c.vorg = 2; c.age = bfInt(r, 19, 35); c.anam = `${c.who}, ${c.age} Jahre, Monatslinsen, hat mit den Linsen geschlafen. Seit gestern Schmerzen, Lichtscheu und Tränen.`; },
     draw: bfInfil,
@@ -1429,6 +1555,132 @@ const BF_T = {
     doc: c=>`${c.eye}: ${c.anz ? `${c.dots.length} kleine` : "ein kleiner"}, flache${c.anz ? "" : "r"}, dunkelbraune${c.anz ? "" : "r"} ${c.anz ? "Pünktchen" : "Punkt"} auf der Iris (unter 1 mm)${c.anz ? ", verstreut" : ""}, scharf begrenzt; Irisstruktur unverändert.`,
     kp: c=>[[c.anz ? "Mehrere kleine Pünktchen (unter 1 mm), verstreut" : "Ein kleiner Punkt (unter 1 mm)", /klein|punkt|mehrere|viele|verstreut|unter 1|einzel/], ["Flach, scharf begrenzt, dunkelbraun", /flach|scharf|braun|dunkel/], ["Irisstruktur unverändert, kein Herd, keine Gefäße", /struktur|kein herd|kein tumor|keine gefaess|ohne gefaess|unveraendert|keine raumforderung/], ["Vorgehen: harmlos, Foto und Doku", bfVorgM(c, /harmlos|unbedenklich/)]] },
 };
+/* ------------------ Befunde mit Grading und Lidbefunde ------------------ */
+const BF_GRAD = ["keine", "sehr gering", "gering", "mäßig", "stark"];
+const bfGradTxt = c=>`Grad ${c.grad} (${BF_GRAD[c.grad]})`;
+/* Grad im Freitext: „Grad 3“ oder das passende Wort */
+const bfGradM = c=>norm=>{ const m = norm.match(/\bgrad (\d)\b/); if(m) return +m[1] === c.grad;
+  const t = norm.replace(/sehr gering|sehr leicht/g, " SG ");
+  return [/^$/, /SG|minimal|spur|kaum/, /\bgering|\bleicht|\bmild/, /maessig|mittel|deutlich|moderat/, /\bstark|\bschwer|ausgepraegt|massiv|hochgradig/][c.grad].test(t); };
+const bfLidSide = c=>{ const n = (c.tt > .5) === (c.eye !== "L"); return c.tt > .4 && c.tt < .6 ? "Mitte" : n ? "nasal" : "temporal"; };
+const bfLidRe = c=>c.lidl ? /unterlid|unten|unteren|unterer/ : /oberlid|oben|oberen|oberer/;
+/* Haut ohne Lidspalte, für Schwellungen am Lid */
+const bfSkinClip = (id, o)=>`<clipPath id="${id}"><path d="M0,0 H360 V240 H0Z ${o.clip}" clip-rule="evenodd"/></clipPath>`;
+const bfNorm2 = (o, t, up)=>{ const [tx, ty] = o.tan(t, up); let nx = -ty, ny = tx; if((up && ny > 0) || (!up && ny < 0)){ nx = -nx; ny = -ny; } return [nx, ny]; };
+function bfRot(c){ return bfEye(c, BF_G.bin, bfIrisCol(bfRng(c.seed * 71 + 9), true), {}); }
+function bfStip(c){
+  const g = BF_G.hh, r = bfRng(c.seed * 73 + 5), id = ++bfUid, k = c.mm / 12, o = bfOut(c, g);
+  const P = ()=>{ if(c.muster === 0) return [Math.PI / 2 + (r() - .5) * 2.1, g.R * (.3 + Math.sqrt(r()) * .66)];
+    if(c.muster === 1) return [r() * 6.2832, g.R * Math.sqrt(r()) * .95];
+    return [(r() < .5 ? 0 : Math.PI) + (r() - .5) * .9, g.R * (.68 + r() * .3)]; };
+  let dots = "", blobs = "";
+  for(let i = 0, n = [0, 16, 45, 100, 190][c.grad]; i < n; i++){ const [a, d] = P(); dots += `<circle cx="${bfF(g.cx + Math.cos(a) * d)}" cy="${bfF(g.cy + Math.sin(a) * d)}" r="${bfF((.5 + r() * .7) * k * 1.4)}"/>`; }
+  for(let i = 0; i < Math.max(0, c.grad - 2) * 5; i++){ const [a, d] = P(), x = g.cx + Math.cos(a) * d, y = g.cy + Math.sin(a) * d;
+    blobs += `<ellipse cx="${bfF(x)}" cy="${bfF(y)}" rx="${bfF((2 + r() * 3) * k * 1.4)}" ry="${bfF((1.2 + r() * 2) * k * 1.4)}" transform="rotate(${Math.round(r() * 180)} ${bfF(x)} ${bfF(y)})"/>`; }
+  const over = `<circle cx="${g.cx}" cy="${g.cy}" r="${g.R}" fill="#57ff6e" opacity=".06"/><path d="${o.lo}" stroke="#8aff5c" stroke-width="${bfF(.5 * c.mm)}" stroke-opacity=".65" fill="none" filter="url(#sm${id})" transform="translate(0 ${bfF(-.3 * c.mm)})"/>
+    <g fill="#8dff66" opacity=".55" filter="url(#sg${id})">${blobs}${dots}</g><g fill="#7dff5e" opacity=".5" filter="url(#sm${id})">${blobs}</g><g fill="#d9ff96">${dots}</g>`;
+  return bfEye(c, g, bfIrisCol(r, true), { blue: true, defs: bfBlurF("sg" + id, 1.6 * k + .6) + bfBlurF("sm" + id, 1.2 * k + .4), over });
+}
+function bfBleph(c){
+  const g = BF_G.bin, r = bfRng(c.seed * 79 + 3), id = ++bfUid, o = bfOut(c, g), mm = c.mm, k = mm / 12;
+  let lids = `<g clip-path="url(#bx${id})" filter="url(#bb${id})"><path d="${o.lo}" stroke="#cf5a52" stroke-width="${bfF((1 + c.grad * .6) * mm)}" stroke-opacity="${bfF(.05 + c.grad * .045)}" fill="none" transform="translate(0 ${bfF(.9 * mm)})"/><path d="${o.up}" stroke="#cf5a52" stroke-width="${bfF((.8 + c.grad * .5) * mm)}" stroke-opacity="${bfF(.04 + c.grad * .04)}" fill="none" transform="translate(0 ${bfF(-1.1 * mm)})"/></g>`;
+  for(let i = 0; i < (c.grad - 1) * 5; i++){ const t = .15 + r() * .7, [x, y] = o.pt(t, false), [tx, ty] = o.tan(t, false), L = (1 + r() * 2.2) * mm, yy = y + (.35 + r() * .3) * mm;
+    lids += `<path d="${bfPl(bfMeander(r, x, yy, x + tx * L, yy + ty * L, .6 * k, 6))}" stroke="#a8262a" stroke-width="${bfF(.45 * k + .2)}" stroke-opacity=".6" fill="none" stroke-linecap="round"/>`; }
+  return bfEye(c, g, bfIrisCol(r, true), { lidm: c.grad, lids, defs: bfSkinClip("bx" + id, o) + bfBlurF("bb" + id, 1.4 * k + .5) });
+}
+function bfHord(c){
+  const g = BF_G.lid, r = bfRng(c.seed * 83 + 7), id = ++bfUid, o = bfOut(c, g), mm = c.mm, up = c.lidl === 0, [x, y] = o.pt(c.tt, up), [tx, ty] = o.tan(c.tt, up), [nx, ny] = bfNorm2(o, c.tt, up), S = c.size * mm / 2;
+  const sx = x + nx * S * .5, sy = y + ny * S * .5, ang = Math.atan2(ty, tx) * 180 / Math.PI, px = x + nx * .45 * mm, py = y + ny * .45 * mm;
+  const lids = `<g clip-path="url(#hx${id})"><ellipse cx="${bfF(sx)}" cy="${bfF(sy)}" rx="${bfF(S * 1.6)}" ry="${bfF(S * 1.15)}" transform="rotate(${bfF(ang)} ${bfF(sx)} ${bfF(sy)})" fill="url(#hr${id})"/>
+      <ellipse cx="${bfF(sx - nx * S * .25 - tx * S * .3)}" cy="${bfF(sy - ny * S * .25 - ty * S * .3)}" rx="${bfF(S * .7)}" ry="${bfF(S * .35)}" transform="rotate(${bfF(ang)} ${bfF(sx)} ${bfF(sy)})" fill="#fff" opacity=".16" filter="url(#hb${id})"/></g>
+    <path d="M${bfF(x - tx * S)},${bfF(y - ty * S)} Q${bfF(x + nx * .6 * mm)},${bfF(y + ny * .6 * mm)} ${bfF(x + tx * S)},${bfF(y + ty * S)}" stroke="#c0453c" stroke-width="${bfF(.9 * mm)}" stroke-opacity=".55" fill="none" stroke-linecap="round" filter="url(#hb${id})"/>
+    <circle cx="${bfF(px)}" cy="${bfF(py)}" r="${bfF((.55 + r() * .25) * mm)}" fill="url(#hp${id})" stroke="#b5372f" stroke-width="${bfF(.3 * mm)}" stroke-opacity=".55"/>`;
+  const sclera = `<circle cx="${bfF(x)}" cy="${bfF(y)}" r="${bfF(S * 1.4)}" fill="#d44a44" opacity=".22" filter="url(#hb${id})"/>`;
+  const defs = bfSkinClip("hx" + id, o) + bfBlurF("hb" + id, 1.2) + `<radialGradient id="hr${id}"><stop offset="0" stop-color="#cc3f37" stop-opacity=".62"/><stop offset=".6" stop-color="#d8574d" stop-opacity=".35"/><stop offset="1" stop-color="#d8574d" stop-opacity="0"/></radialGradient><radialGradient id="hp${id}"><stop offset="0" stop-color="#fffbe0"/><stop offset=".7" stop-color="#f2dc84"/><stop offset="1" stop-color="#d9b552"/></radialGradient>`;
+  return bfEye(c, g, bfIrisCol(r, true), { defs, lids, sclera });
+}
+function bfChal(c){
+  const g = BF_G.lid, r = bfRng(c.seed * 89 + 1), id = ++bfUid, o = bfOut(c, g), mm = c.mm, up = c.lidl === 0, [x, y] = o.pt(c.tt, up), [tx, ty] = o.tan(c.tt, up), [nx, ny] = bfNorm2(o, c.tt, up), S = c.size * mm / 2;
+  const cx = x + nx * (c.dist * mm + S * .55), cy = y + ny * (c.dist * mm + S * .55), ang = Math.atan2(ty, tx) * 180 / Math.PI; c.x = cx; c.y = cy;
+  const lids = `<g clip-path="url(#cx${id})" filter="url(#cb${id})"><ellipse cx="${bfF(cx + 1.5)}" cy="${bfF(cy + 2)}" rx="${bfF(S * 1.08)}" ry="${bfF(S * .9)}" transform="rotate(${bfF(ang)} ${bfF(cx)} ${bfF(cy)})" fill="#5a3324" opacity=".2"/>
+    <ellipse cx="${bfF(cx)}" cy="${bfF(cy)}" rx="${bfF(S)}" ry="${bfF(S * .82)}" transform="rotate(${bfF(ang)} ${bfF(cx)} ${bfF(cy)})" fill="url(#cg${id})"/></g>`;
+  const defs = bfSkinClip("cx" + id, o) + bfBlurF("cb" + id, 1.4) + `<radialGradient id="cg${id}" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".55" stop-color="#e7a48f" stop-opacity="${bfF(.22 + c.rot * .2)}"/><stop offset="1" stop-color="#8a5040" stop-opacity=".25"/></radialGradient>`;
+  return bfEye(c, g, bfIrisCol(r, true), { defs, lids });
+}
+function bfXanth(c){
+  const g = BF_G.lid, r = bfRng(c.seed * 97 + 13), id = ++bfUid, o = bfOut(c, g), mm = c.mm, tn = c.eye !== "L" ? .86 : .14;
+  let skin = "";
+  const plaque = (up, w, h, off)=>{ const [x, y] = o.pt(tn + (c.eye !== "L" ? -1 : 1) * off, up), [nx, ny] = bfNorm2(o, tn, up), cx = x + nx * (h * .5 + 1.2) * mm, cy = y + ny * (h * .5 + 1.2) * mm; let d = "";
+    for(let i = 0; i <= 20; i++){ const a = i / 20 * 6.2832, rr = 1 + Math.sin(a * 2 + r() * 6) * .12 + (r() - .5) * .1; d += (i ? "L" : "M") + bfF(cx + Math.cos(a) * w / 2 * mm * rr) + "," + bfF(cy + Math.sin(a) * h / 2 * mm * rr); }
+    return `<path d="${d}Z" fill="url(#xg${id})" filter="url(#xb${id})"/>`; };
+  skin += plaque(c.lidl === 0, c.size, c.size * .36, .03); if(c.both) skin += plaque(c.lidl !== 0, c.size * .6, c.size * .3, .05);
+  const defs = bfBlurF("xb" + id, 1.3) + `<radialGradient id="xg${id}"><stop offset="0" stop-color="#f5e2a4" stop-opacity=".95"/><stop offset=".6" stop-color="#ecd07e" stop-opacity=".85"/><stop offset="1" stop-color="#ddb866" stop-opacity=".45"/></radialGradient>`;
+  return bfEye(c, g, bfIrisCol(r, true), { defs, skin });
+}
+const BF_MUSTER = ["unten (Lidspalte)", "diffus, ganze Hornhaut", "bei 3 und 9 Uhr"];
+const BF_MUSTER_U = ["Austrocknung, unvollständiger Lidschlag", "Unverträglichkeit, z. B. Pflegemittel oder Konservierungsstoffe", "formstabile Linse: Austrocknung neben dem Linsenrand"];
+const BF_MUSTER_RE = [/unten|inferior|untere|lidspalte|6 uhr/, /diffus|ganze|gesamt|ueberall|flaechig|verteilt/, /3 (und|u) 9|\b3 9\b|seitlich|nasal (und|u) temporal|horizontal/];
+const BF_MUSTER_URE = [/trocken|austrockn|lidschlag|lidschluss|benetz|bildschirm/, /pflege|konservier|toxisch|unvertraeglich|loesung|allerg/, /formstabil|rgp|harte|trocken|randzone|lidschlag|benetz/];
+const bfGradMake = (c, r)=>{ if(c.grad == null) c.grad = bfInt(r, 1, 4); c.vorg = c.grad >= 3 ? 1 : 0; c.age = bfInt(r, 19, 68); };
+const BF_T2 = {
+  rotung: { name: "Bindehautrötung (bulbäre Hyperämie)", loc: "bin", grading: 1, syn: ["bindehautroetung", "roetung der bindehaut", "geroetete bindehaut", "bindehaut geroetet", "bulbaere roetung", "bulbaere hyperaemie", "hyperaemie", "konjunktivale hyperaemie", "rotes auge", "bindehautinjektion", "konjunktivale injektion", "bulbaere injektion"], sim: ["limbal", "bleph", "infiltrat"], f: ["grad"],
+    merk: "Erweiterte Bindehautgefäße über der Lederhaut, die Rötung ist zum Rand hin am stärksten und nimmt zum Limbus ab. Bewertet mit einer Gradskala von 0 (keine) bis 4 (stark). Ursachen z. B. Kontaktlinse (Sitz, Tragezeit, Pflegemittel), Trockenheit, Allergie, Entzündung.",
+    vorgT: c=>c.grad <= 1 ? "Grad 0–1 gilt als normal: Grad und Foto dokumentieren, bei der nächsten Kontrolle vergleichen." : c.grad === 2 ? "Grad 2: Ursache suchen (KL-Sitz, Tragezeit, Pflegemittel, Benetzung), dokumentieren und kurzfristig kontrollieren." : "Ab Grad 3 handeln: Kontaktlinse vorerst nicht tragen und ärztlich abklären lassen, besonders bei Schmerzen, Sekret oder schlechterem Sehen.",
+    make(c, r, pick, g){ bfGradMake(c, r); c.red = c.grad; c.limbRed = .3 + c.grad * .2; c.side = r() < .5 ? -1 : 1; c.x = g.cx + c.side * (g.R + 4.5 * c.mm); c.y = g.cy; c.size = 6; c.zoom = { x: c.x, y: c.y, w: 190 };
+      c.anam = `${c.who}, ${c.age} Jahre, ${[["Routinekontrolle, keine Beschwerden."], ["Routinekontrolle, keine Beschwerden.", "trägt Tageslinsen, keine Beschwerden."], ["trägt Monatslinsen, Augen abends etwas rot.", "Augen am Bildschirm oft trocken."], ["trägt Monatslinsen, Augen seit gestern rot und brennend.", "Augen seit zwei Tagen rot, jucken."], ["Augen seit gestern stark rot, brennen, verklebt am Morgen.", "trägt Monatslinsen, Auge seit gestern sehr rot."]][c.grad][Math.floor(r() * (c.grad ? 2 : 1))]}`; },
+    draw: bfRot,
+    doc: c=>`${c.eye}: Bindehautrötung bulbär, ${bfGradTxt(c)}, flächig, zum Limbus hin abnehmend; Hornhaut klar.`,
+    kp: c=>[[bfGradTxt(c), bfGradM(c)], ["Merkmale: erweiterte Bindehautgefäße, flächig, zum Limbus hin weniger", /gefaess|erweitert|bulbaer|flaech|diffus|injektion|hyperaem|gestaut/], ["Ursache klären: KL-Sitz, Tragezeit, Pflegemittel, Trockenheit, Allergie", /tragezeit|sitz|pflege|trocken|allerg|ursache|linse|\bkl\b/], [c.grad >= 3 ? "Vorgehen: KL pausieren, ärztlich abklären lassen" : "Vorgehen: dokumentieren, Ursache suchen, kontrollieren", bfVorgM(c, /ursache|beobacht|pausier|absetz/)]] },
+  limbal: { name: "Limbale Rötung (limbale Hyperämie)", loc: "bin", grading: 1, syn: ["limbale roetung", "limbale hyperaemie", "limbusroetung", "limbale injektion", "roetung am limbus", "limbus geroetet", "geroeteter limbus", "limbale gefaessinjektion"], sim: ["rotung", "neovask", "infiltrat"], f: ["grad"],
+    merk: "Rötung als Ring direkt am Limbus: die feinen Limbusgefäße sind erweitert, die übrige Bindehaut ist kaum gerötet. Bei Kontaktlinsenträgern ein typisches Zeichen für Sauerstoffmangel. Gradskala 0–4.",
+    vorgT: c=>c.grad <= 1 ? "Grad 0–1: normal, dokumentieren." : c.grad === 2 ? "Grad 2: Sauerstoffversorgung verbessern (Tragezeit verkürzen, Linse mit höherer Sauerstoffdurchlässigkeit) und kontrollieren." : "Ab Grad 3: Linse vorerst nicht tragen, Versorgung umstellen (Silikonhydrogel oder formstabil) und ärztlich abklären lassen.",
+    make(c, r, pick, g){ bfGradMake(c, r); c.limbRed = c.grad; c.red = .35 + c.grad * .18; c.hour = pick([3, 9]); [c.x, c.y] = bfPol(g, bfAng(c.hour), g.R); c.size = 4; c.zoom = { x: c.x, y: c.y, w: 150 };
+      c.anam = `${c.who}, ${c.age} Jahre, ${c.grad >= 2 ? "trägt seit Jahren weiche Hydrogel-Linsen, oft 12–14 Stunden am Tag." : "Kontrolle der Linsenversorgung, keine Beschwerden."}`; },
+    draw: c=>bfEye(c, BF_G.bin, bfIrisCol(bfRng(c.seed * 67 + 1), true), {}),
+    doc: c=>`${c.eye}: limbale Rötung rundum, ${bfGradTxt(c)}; übrige Bindehaut kaum gerötet, Hornhaut klar.`,
+    kp: c=>[[bfGradTxt(c), bfGradM(c)], ["Rötung als Ring am Limbus, übrige Bindehaut kaum gerötet", /limbus|limbal|ring|zirkulaer|rundum/], ["Ursache: Sauerstoffmangel durch die Kontaktlinse", /sauerstoff|hypox|o2|\bdk\b|tragezeit|silikon/], [c.grad >= 3 ? "Vorgehen: KL pausieren, Versorgung umstellen, ärztlich abklären" : "Vorgehen: Tragezeit, Material prüfen, kontrollieren", bfVorgM(c, /tragezeit|silikon|formstabil|material|\bdk\b/)]] },
+  stippung: { atlasZoom: true, name: "Hornhautstippung (Fluoreszein-Anfärbung)", loc: "hh", grading: 1, syn: ["stippung", "stippen", "hornhautstippung", "anfaerbung", "fluoreszeinanfaerbung", "fluoresceinanfaerbung", "staining", "keratitis punctata", "keratitis superficialis punctata", "epitheldefekte", "epithelstippung", "punktfoermige anfaerbung"], sim: ["infiltrat", "narbe", "neovask"], f: ["grad", "muster"],
+    merk: "Mit Fluoreszein und Kobaltblaulicht leuchten Epitheldefekte der Hornhaut grün (Stippen). Bewertet werden das Ausmaß (Grad 0–4) und die Verteilung; die Verteilung weist oft auf die Ursache hin.",
+    vorgT: c=>c.grad <= 1 ? "Grad 1 ist noch akzeptabel: dokumentieren und kontrollieren." : c.grad === 2 ? `Grad 2: Ursache beheben (${BF_MUSTER_U[c.muster]}), Kontrolle nach wenigen Tagen.` : "Ab Grad 3: Kontaktlinse absetzen und ärztlich abklären lassen.",
+    make(c, r, pick, g){ bfGradMake(c, r); if(c.muster == null) c.muster = bfInt(r, 0, 2); c.red = .7 + c.grad * .2; c.x = c.muster === 1 ? g.cx : c.muster === 0 ? g.cx : g.cx + (r() < .5 ? -1 : 1) * g.R * .8; c.y = c.muster === 0 ? g.cy + g.R * .6 : g.cy; c.size = 6; c.zoom = { x: c.x, y: c.y, w: 210 };
+      c.anam = `${c.who}, ${c.age} Jahre, ${["weiche Linsen, Augen abends trocken.", "weiche Monatslinsen, hat das Pflegemittel gewechselt.", "trägt formstabile Linsen."][c.muster]} Untersuchung mit Fluoreszein.`; },
+    draw: bfStip,
+    doc: c=>`${c.eye}: Fluoreszein, Kobaltblau: punktförmige Anfärbung ${BF_MUSTER[c.muster]}, ${bfGradTxt(c)}.`,
+    kp: c=>[[bfGradTxt(c), bfGradM(c)], [`Verteilung: ${BF_MUSTER[c.muster]}`, BF_MUSTER_RE[c.muster]], [`Ursache: ${BF_MUSTER_U[c.muster]}`, BF_MUSTER_URE[c.muster]], [c.grad >= 3 ? "Vorgehen: KL absetzen, ärztlich abklären" : "Vorgehen: Ursache beheben, kontrollieren", bfVorgM(c, /ursache|benetz|pflegemittel|wechsel/)]] },
+  bleph: { atlasZoom: true, name: "Blepharitis (Lidrandentzündung)", loc: "bin", grading: 1, syn: ["blepharitis", "lidrandentzuendung", "lidrandentzundung", "lidrand entzuendet", "entzuendeter lidrand", "entzuendete lidraender", "meibomitis", "lidentzuendung"], sim: ["hordeolum", "rotung", "chalazion"], f: ["grad"],
+    merk: "Lidränder gerötet und verdickt, Schuppen oder Krusten an den Wimpernbasen; oft Brennen, Jucken und morgens verklebte Lider. Meist chronisch, häufig zusammen mit trockenem Auge.",
+    vorgT: c=>c.grad <= 2 ? "Lidrandhygiene empfehlen: täglich warme Kompressen und die Lidränder reinigen. Kontaktlinsen nur bei ruhigem Lidrand, Tragezeit eher kürzen. Kontrolle." : "Ab Grad 3 ärztlich abklären lassen (ggf. Salbe oder Tabletten). Bis dahin Lidrandhygiene, Kontaktlinsen pausieren.",
+    make(c, r, pick, g){ bfGradMake(c, r); c.red = .5 + c.grad * .3; c.tt = r() < .5 ? .32 : .68; const o = bfOut(c, g); [c.x, c.y] = o.pt(c.tt, false); c.size = 4; c.zoom = { x: c.x, y: c.y - 6, w: 150 };
+      c.anam = `${c.who}, ${c.age} Jahre: Lidränder brennen und jucken${c.grad >= 2 ? ", morgens verklebt" : ""}.`; },
+    draw: bfBleph,
+    doc: c=>`${c.eye}: Lidränder oben und unten gerötet und verdickt, ${c.grad >= 3 ? "viele" : c.grad === 2 ? "einige" : "einzelne"} Schuppen an den Wimpernbasen; ${bfGradTxt(c)}.`,
+    kp: c=>[[bfGradTxt(c), bfGradM(c)], ["Lidränder gerötet und verdickt", /lidrand|lidraender|lidkante|rot|verdick|geschwoll/], ["Schuppen oder Krusten an den Wimpernbasen", /schupp|krust|beleg|kragen|collarette|verkleb/], [c.grad >= 3 ? "Vorgehen: ärztlich abklären, bis dahin Lidrandhygiene" : "Vorgehen: Lidrandhygiene (Wärme, Reinigung), Kontrolle", bfVorgM(c, c.grad >= 3 ? /antibio|salbe/ : /lidrand|waerme|warm|reinig|hygiene|kompresse|massage/)]] },
+  hordeolum: { atlasZoom: true, name: "Hordeolum (Gerstenkorn)", loc: "lid", syn: ["hordeolum", "hordeola", "gerstenkorn", "gerstenkoerner"], sim: ["chalazion", "bleph", "xanth"], f: ["lidl"],
+    merk: "Akute, eitrige Entzündung einer Drüse am Lidrand: rote, geschwollene, druckschmerzhafte Stelle, oft mit gelblichem Eiterpunkt an der Lidkante. Entsteht innerhalb von Stunden bis Tagen.",
+    vorgT: ()=>"Nicht ausdrücken. Kontaktlinsen und Augen-Make-up pausieren, warme Kompressen. Ärztlich abklären lassen (ggf. antibiotische Salbe); sofort, wenn die Schwellung sich ausbreitet oder Fieber dazukommt.",
+    make(c, r, pick, g){ c.lidl = r() < .6 ? 0 : 1; c.tt = .25 + r() * .5; c.size = 4 + r() * 2.5; const o = bfOut(c, g); [c.x, c.y] = o.pt(c.tt, c.lidl === 0); c.zoom = { x: c.x, y: c.y + (c.lidl ? 8 : -8), w: 130 }; c.vorg = 1; c.red = 1;
+      c.age = bfInt(r, 16, 60); c.anam = `${c.who}, ${c.age} Jahre: seit gestern eine schmerzhafte Schwellung am Lid.`; },
+    draw: bfHord,
+    doc: c=>`${c.eye}: ${["Oberlid", "Unterlid"][c.lidl]}, ${bfLidSide(c)}: rote, geschwollene Stelle an der Lidkante, ca. ${bfDe(bfR1(c.size))} mm, mit gelblichem Eiterpunkt; druckschmerzhaft.`,
+    kp: c=>[[`Lage: ${["Oberlid", "Unterlid"][c.lidl]}, an der Lidkante`, bfLidRe(c)], ["Merkmale: rot, geschwollen, druckschmerzhaft, Eiterpunkt", /rot|schwell|schmerz|eiter|gelb|pustel/], ["Nicht ausdrücken, KL pausieren, warme Kompressen", /ausdrueck|kompresse|warm|waerme|pausier|keine (kontakt)?linse|weglassen/], ["Vorgehen: ärztlich abklären lassen", bfVorgM(c, /antibio|salbe/)]] },
+  chalazion: { atlasZoom: true, name: "Chalazion (Hagelkorn)", loc: "lid", syn: ["chalazion", "chalazien", "hagelkorn", "hagelkoerner"], sim: ["hordeolum", "xanth", "bleph"], f: ["lidl"],
+    merk: "Chronischer, derber Knoten im Lid durch eine verstopfte Meibom-Drüse, meist einige Millimeter vom Lidrand entfernt. Wächst langsam über Wochen, schmerzt kaum; die Haut darüber ist verschieblich und kaum gerötet.",
+    vorgT: ()=>"Harmlos: warme Kompressen und Lidmassage. Bleibt es über Wochen oder kommt es an derselben Stelle immer wieder, zum Augenarzt (Entfernung, Abklärung).",
+    make(c, r, pick, g){ c.lidl = r() < .7 ? 0 : 1; c.tt = .3 + r() * .4; c.size = 3 + r() * 3.5; c.dist = 1.5 + r() * 2; c.rot = r(); const o = bfOut(c, g), [x, y] = o.pt(c.tt, c.lidl === 0); c.x = x; c.y = y + (c.lidl ? 1 : -1) * (c.dist + c.size / 2) * c.mm; c.zoom = { x: c.x, y: c.y, w: 130 }; c.vorg = 0;
+      c.age = bfInt(r, 20, 65); c.anam = `${c.who}, ${c.age} Jahre: seit einigen Wochen ein Knubbel am Lid, tut nicht weh.`; },
+    draw: bfChal,
+    doc: c=>`${c.eye}: ${["Oberlid", "Unterlid"][c.lidl]}, ${bfLidSide(c)}: runder, derber Knoten, ca. ${bfDe(bfR1(c.size))} mm, ca. ${bfDe(bfR1(c.dist))} mm vom Lidrand; Haut darüber reizfrei, nicht druckschmerzhaft.`,
+    kp: c=>[[`Lage: ${["Oberlid", "Unterlid"][c.lidl]}, etwas vom Lidrand entfernt`, bfLidRe(c)], ["Merkmale: derber Knoten im Lid, schmerzlos, kaum gerötet", /derb|fest|hart|schmerzlos|knoten|knoetchen|indolent|nicht schmerz|keine schmerz|reizfrei/], ["Vorgehen: warme Kompressen, Lidmassage; bleibt es, zum Augenarzt", bfVorgM(c, /kompresse|warm|waerme|massage|harmlos/)]] },
+  xanth: { atlasZoom: false, name: "Xanthelasma", loc: "lid", syn: ["xanthelasma", "xanthelasmen", "xanthelasmata", "lidxanthelasma", "xanthom"], sim: ["chalazion", "hordeolum", "pinguecula"], f: ["lidl"],
+    merk: "Gelbliche, flache, weiche Plaques in der Lidhaut, typisch am inneren Lidwinkel (nasal), oft an beiden Augen. Es sind Fetteinlagerungen in der Haut, sie tun nicht weh.",
+    vorgT: ()=>"Harmlos, kann aber auf erhöhte Blutfettwerte hinweisen: Blutfettwerte beim Hausarzt prüfen lassen. Entfernen ist eine kosmetische Frage.",
+    make(c, r, pick, g){ c.lidl = r() < .8 ? 0 : 1; c.both = r() < .45; c.size = 5 + r() * 4; c.tt = c.eye !== "L" ? .86 : .14; const o = bfOut(c, g), [x, y] = o.pt(c.tt, c.lidl === 0); c.x = x; c.y = y + (c.lidl ? 1 : -1) * 2.5 * c.mm; c.zoom = { x: c.x, y: c.y, w: 150 }; c.vorg = 1;
+      c.age = bfInt(r, 38, 72); c.anam = `${c.who}, ${c.age} Jahre: gelbliche Flecken am inneren Lidwinkel, seit Monaten, tun nicht weh.`; },
+    draw: bfXanth,
+    doc: c=>`${c.eye}: ${["Oberlid", "Unterlid"][c.lidl]}${c.both ? " und " + ["Unterlid", "Oberlid"][c.lidl] : ""}, nasal am inneren Lidwinkel: gelbliche, flache, weiche Plaque, ca. ${bfDe(bfR1(c.size))} mm.`,
+    kp: c=>[[`Lage: ${["Oberlid", "Unterlid"][c.lidl]}, nasal am inneren Lidwinkel`, /nasal|innen|lidwinkel|oberlid|unterlid/], ["Merkmale: gelbliche, flache Plaques in der Haut", /gelb|plaque|flach|fett|weich/], ["Blutfettwerte beim Hausarzt prüfen lassen", bfVorgM(c, /blutfett|cholesterin|lipid|fettstoff/)]] },
+};
+Object.assign(BF_T, BF_T2);
 const BF_KEYS = Object.keys(BF_T);
 function bfMakeX(seed, t, forced){
   const r = bfRng(seed * 7 + 3), pick = a=>a[Math.floor(r() * a.length)], T = BF_T[t];
@@ -1452,10 +1704,13 @@ const bfVorgAny = c=>BF_T[c.t].pig ? bfAdvice(c) : BF_T[c.t].vorgT(c);
 /* Freitext: Befundnamen finden (Synonyme, kleine Tippfehler ok) */
 function bfNorm(s){ return String(s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim(); }
 function bfFind(text){
-  const words = bfNorm(text).split(" ").filter(Boolean), joined = words.join(""), found = new Set();
-  BF_KEYS.forEach(k=>{ for(const s of BF_T[k].syn){ const y = bfNorm(s).replace(/ /g, ""), tol = y.length >= 9 ? 2 : y.length >= 6 ? 1 : 0;
-    if(y.length >= 6 && joined.includes(y)){ found.add(k); return; }
-    for(let i = 0; i < words.length; i++) for(let n = 1; n <= 4 && i + n <= words.length; n++){ const x = words.slice(i, i + n).join(""); if(Math.abs(x.length - y.length) <= tol && lev(x, y) <= tol){ found.add(k); return; } } } });
+  const words = bfNorm(text).split(" ").filter(Boolean), joined = words.join(""), found = new Set(), hit = {};
+  BF_KEYS.forEach(k=>{ for(const s of BF_T[k].syn){ const y = bfNorm(s).replace(/ /g, ""), tol = y.length >= 9 ? 2 : y.length >= 6 ? 1 : 0; let ok = y.length >= 6 && joined.includes(y);
+      for(let i = 0; !ok && i < words.length; i++) for(let n = 1; !ok && n <= 4 && i + n <= words.length; n++){ const x = words.slice(i, i + n).join(""); if(Math.abs(x.length - y.length) <= tol && lev(x, y) <= tol) ok = true; }
+      if(ok && (!hit[k] || y.length > hit[k].length)) hit[k] = y; }
+    if(hit[k]) found.add(k); });
+  /* längerer Treffer schlägt einen darin enthaltenen kürzeren, z. B. „limbale Hyperämie“ schlägt „Hyperämie“ */
+  const all = [...found]; all.forEach(a=>{ if(all.some(b=>b !== a && hit[b].length > hit[a].length && hit[b].includes(hit[a]))) found.delete(a); });
   /* Nävus/Melanom: steht nur ein Ort im Text, gilt nur der Befund an diesem Ort */
   const iri = /iris/.test(joined), bh = /bindehaut|konjunktiv|sklera|lidspalte/.test(joined);
   if(iri !== bh) [["naevus_iris", "naevus_bh"], ["melanom_iris", "melanom_bh"]].forEach(([i, b])=>{ if(found.has(i) && found.has(b)) found.delete(iri ? b : i); });
@@ -1464,7 +1719,7 @@ function bfFind(text){
 /* Lösungspunkte für den Freitext: Punkt 1 ist immer der Befund */
 function bfKp(c){ return [[`Befund: ${bfName(c)}`, null]].concat(BF_T[c.t].kp(c)); }
 
-/* ------------------ Befunde: Startseite, Bildatlas, drei Trainingsstufen ------------------ */
+/* ------------------ Befunde: Startseite, Bildatlas, Grading-Skalen, zwei Trainingsstufen ------------------ */
 const BF_FD = {
   abst: { k: "abst", t: "Abstand zum Limbus", o: ["limbusnah (bis 1 mm)", "limbusfern (über 2 mm)"] },
   gr: { k: "gr", t: "Größe (größter Durchmesser, Maßstab im Bild)", o: ["unter 3 mm", "3–5 mm", "über 5 mm"] },
@@ -1474,14 +1729,16 @@ const BF_FD = {
   tief: { k: "tief", t: "Einwachstiefe ab Limbus", o: ["bis 1 mm", "1–2 mm", "über 2 mm"] },
   grh: { k: "grh", t: "Größe (Maßstab im Bild)", o: ["unter 1,5 mm", "1,5–3 mm", "über 3 mm"] },
   anz: { k: "anz", t: "Anzahl", o: ["ein einzelner Fleck", "mehrere kleine Flecken"] },
+  grad: { k: "grad", t: "Grad (Skala 0 bis 4)", o: BF_GRAD.map((t, i)=>`${i} · ${t}`) },
+  muster: { k: "muster", t: "Verteilung", o: BF_MUSTER },
+  lidl: { k: "lidl", t: "Lage", o: ["Oberlid", "Unterlid"] },
   vorg: { k: "vorg", t: "Vorgehen", o: BF_VORG },
 };
-const BF_LV = { 1: "Stufe 1 · Erkennen", 2: "Stufe 2 · Dokumentieren", 3: "Stufe 3 · Freitext" };
+const BF_LV = { 1: "Stufe 1 · Erkennen und dokumentieren", 2: "Stufe 2 · Freitext" };
 let bfLevel = 1;
-/* Felder je Stufe: 1 = nur Befund, 2 = Befund + Doku + Vorgehen */
-function bfFields(c, level){
+/* Felder: Befund, dann Doku-Felder des Befunds, dann Vorgehen */
+function bfFields(c){
   const T = BF_T[c.t], F = [{ k: "befund", t: "Befund", o: c.bopt.map(k=>BF_T[k].name) }];
-  if(level === 1) return F;
   if(T.pig) F.push(...bfPigF(c.loc)); else T.f.forEach(k=>F.push(k === "lage" ? bfPigF("iri")[0] : BF_FD[k]));
   F.push(BF_FD.vorg);
   return F;
@@ -1491,30 +1748,42 @@ function bfTruth(c, f){
   if(f.multi){ const last = f.o.length - 1; return c.bes.length ? c.bes.slice().sort() : [last]; }
   return f.k === "lage" ? c.hour % 12 : c[f.k];
 }
-/* Bildatlas: feste Beispiele je Befundart */
+/* Bildatlas: feste Beispiele, nach Ort gruppiert */
 const BF_ATLAS = [["naevus_iris", 21, { eye: "R", w: [] }], ["melanom_iris", 22, { eye: "R", w: ["gef", "gr", "hoehe", "pup", "ect"] }], ["ephelis", 1, { eye: "R" }],
   ["naevus_bh", 31, { eye: "R", w: [] }], ["melanom_bh", 32, { eye: "R", w: ["feed", "hoehe", "farbe"] }], ["zyste", 7, { eye: "R" }],
-  ["pinguecula", 3, { eye: "R" }], ["pterygium", 4, { eye: "R" }], ["hyposphagma", 6, { eye: "R" }],
-  ["arcus", 8, { eye: "R" }], ["neovask", 9, { eye: "R" }], ["narbe", 10, { eye: "R" }], ["infiltrat", 11, { eye: "R" }]];
+  ["pinguecula", 3, { eye: "R" }], ["pterygium", 4, { eye: "R" }], ["hyposphagma", 6, { eye: "R" }], ["rotung", 40, { eye: "R", grad: 3 }], ["limbal", 41, { eye: "R", grad: 3 }],
+  ["arcus", 8, { eye: "R" }], ["neovask", 9, { eye: "R" }], ["narbe", 10, { eye: "R" }], ["infiltrat", 11, { eye: "R" }], ["stippung", 46, { eye: "R", grad: 3, muster: 0 }],
+  ["bleph", 50, { eye: "R", grad: 3 }], ["hordeolum", 51, { eye: "R" }], ["chalazion", 52, { eye: "L" }], ["xanth", 53, { eye: "R" }]];
+const BF_ATLAS_G = [["lid", "Lider"], ["bin", "Bindehaut"], ["hh", "Hornhaut"], ["iri", "Iris"]];
+const BF_SCALE = [["rotung", 40, {}], ["limbal", 41, {}], ["stippung", 46, { muster: 0 }], ["bleph", 50, {}]];
 function bfAtlasCase(t, seed, f){ return bfCase(seed, Object.assign({ t }, f)); }
+const bfFig = (c, zoom, cap)=>`<figure>${bfDraw(c, zoom)}<figcaption>${cap}</figcaption></figure>`;
+function bfAtlasHtml(loc){
+  return BF_ATLAS.filter(([t])=>BF_T[t].loc === loc).map(([t, seed, f])=>{ const c = bfAtlasCase(t, seed, f), T = BF_T[t];
+    return bfFig(c, !!T.atlasZoom, `<b>${esc(T.name)}</b><br>${esc(T.merk)}<br><b>Vorgehen:</b> ${esc(bfVorgAny(c))}<br><span class="bfdoc"><b>Doku:</b> ${esc(bfDocAny(c))}</span>`); }).join("");
+}
+function bfScaleHtml(t, seed, f){
+  return [1, 2, 3, 4].map(g=>{ const c = bfAtlasCase(t, seed, Object.assign({ eye: "R", grad: g }, f)); return bfFig(c, false, `<b>Grad ${g}</b> · ${esc(BF_GRAD[g])}<br>${esc(bfVorgAny(c))}`); }).join("");
+}
 function bfHome(){
   currentView = "befunde"; setTab("lernen");
   const pig = (t, seed, w)=>bfAtlasCase(t, seed, { eye: "R", w });
   const blood = [["iri", pig("naevus_iris", 21, []), pig("melanom_iris", 22, ["gef", "gr", "hoehe", "pup", "ect"])], ["bin", pig("naevus_bh", 31, []), pig("melanom_bh", 32, ["feed", "hoehe", "farbe"])]];
-  const lv = [[1, "Befund erkennen", "Bild ansehen und aus vier Befunden wählen", "leicht"], [2, "Befund dokumentieren", "Befund, Lage, Größe, Merkmale und Vorgehen auswählen", "mittel"], [3, "Freitext wie in der Praxis", "Nur ein Textfeld: benennen, beschreiben, Vorgehen. Die App wertet automatisch aus", "schwer"]];
+  const lv = [[1, "Erkennen und dokumentieren", "Erst den Befund aus vier wählen, dann Lage, Größe, Grad, Merkmale und Vorgehen", "mittel"], [2, "Freitext wie in der Praxis", "Nur ein Textfeld: benennen, beschreiben, Vorgehen. Die App wertet automatisch aus", "schwer"]];
+  const n = BF_ATLAS_G.map(([l])=>BF_ATLAS.filter(([t])=>BF_T[t].loc === l).length);
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Zurück</button></div>
     <div class="qtitle">Vorderer Augenabschnitt · Befunde</div><h1>Befunde erkennen und dokumentieren</h1>
-    <p class="lead">${BF_KEYS.length} typische Befunde an Bindehaut, Hornhaut und Iris: Nävus oder Melanom-Verdacht, Zyste, Pinguecula, Pterygium, Hyposphagma, Arcus senilis, Gefäßeinsprossung, Narbe, Infiltrat und Iris-Sommersprossen. Die Bilder sind gezeichnet und zeigen die typischen Merkmale. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
+    <p class="lead">${BF_KEYS.length} typische Befunde an Lidern, Bindehaut, Hornhaut und Iris, vom Nävus über Pinguecula und Pterygium bis zu Hornhautstippung und Gerstenkorn. Rötung, Stippung und Lidrandentzündung bewertest du mit Graden von 0 bis 4. Die Bilder sind gezeichnet. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
     <h2>Training</h2>
-    ${lv.map(([n, a, b, c])=>`<button class="item tentry bflv" data-lv="${n}"><span class="t"><span class="name">Stufe ${n}: ${esc(a)}</span><span class="meta">${esc(b)}</span></span><span class="badge b-open">${esc(c)}</span></button>`).join("")}
-    <label class="kp bfsw"><input type="checkbox" id="bffreeh"${bfFree ? " checked" : ""}><span><b>Freifeld in Stufe 1 und 2:</b> Antworten selbst eintippen statt anklicken. Die App wertet automatisch aus.</span></label>
+    ${lv.map(([k, a, b, c])=>`<button class="item tentry bflv" data-lv="${k}"><span class="t"><span class="name">Stufe ${k}: ${esc(a)}</span><span class="meta">${esc(b)}</span></span><span class="badge b-open">${esc(c)}</span></button>`).join("")}
     <div class="tipbox"><b>Doku-Schema</b><ol style="margin:6px 0 0;padding-left:20px">
-      <li>Auge: R oder L</li><li>Befund benennen (vorsichtig: „Verdacht auf …“)</li><li>Ort und Lage: Bindehaut, Hornhaut oder Iris, Uhrzeit, bei der Bindehaut auch Abstand zum Limbus</li>
-      <li>Größe in mm (bei der Hornhaut auch Einwachstiefe ab Limbus)</li><li>Merkmale: Form, Begrenzung, Farbe, Erhabenheit, Gefäße</li>
+      <li>Auge: R oder L</li><li>Befund benennen (vorsichtig: „Verdacht auf …“)</li><li>Ort und Lage: Lid, Bindehaut, Hornhaut oder Iris, Uhrzeit, bei der Bindehaut auch Abstand zum Limbus</li>
+      <li>Größe in mm (bei der Hornhaut auch Einwachstiefe ab Limbus)</li><li>Grad 0 bis 4 bei Rötung, Stippung und Lidrand</li><li>Merkmale: Form, Begrenzung, Farbe, Erhabenheit, Gefäße</li>
       <li>Anamnese: Beschwerden, Kontaktlinsen, seit wann</li><li>Vorgehen, Foto mit Datum</li></ol></div>
-    <section class="bfsec"><h2>Bildatlas</h2><p class="small">Je ein Beispiel mit den typischen Merkmalen und dem Vorgehen.</p>
-      <div class="bfpair">${BF_ATLAS.map(([t, seed, f])=>{ const c = bfAtlasCase(t, seed, f), T = BF_T[t];
-        return `<figure>${bfDraw(c, !!T.atlasZoom)}<figcaption><b>${esc(T.name)}</b><br>${esc(T.merk)}<br><b>Vorgehen:</b> ${esc(bfVorgAny(c))}<br><span class="bfdoc"><b>Doku:</b> ${esc(bfDocAny(c))}</span></figcaption></figure>`; }).join("")}</div></section>
+    <section class="bfsec"><h2>Bildatlas</h2><p class="small">Je ein Beispiel mit Merkmalen, Vorgehen und Doku. Zum Öffnen antippen.</p>
+      ${BF_ATLAS_G.map(([l, name], i)=>`<details class="bfdet" data-atlas="${l}"><summary>${esc(name)} (${n[i]})</summary><div class="bfpair"></div></details>`).join("")}</section>
+    <section class="bfsec"><h2>Grading-Skalen</h2><p class="small">Grad 0 = keine, 1 = sehr gering, 2 = gering, 3 = mäßig, 4 = stark. Grad 0–1 ist normal, Grad 2 beobachten und Ursache suchen, ab Grad 3 handeln. Eine Änderung um mehr als einen Grad zwischen zwei Kontrollen ist auffällig.</p>
+      ${BF_SCALE.map(([t, seed, f])=>`<details class="bfdet" data-scale="${t}"><summary>${esc(BF_T[t].name)}</summary><div class="bfpair"></div></details>`).join("")}</section>
     <section class="bfsec"><h2>Nävus oder Melanom: wichtigstes Warnzeichen ist die Blutversorgung</h2>
       <p class="small">Lupen-Ausschnitte: links ein Nävus, rechts ein Melanom-Verdacht.</p>
       ${blood.map(([loc, a, b])=>`<h3 class="bfh3">${esc(BF_LOC[loc])}</h3><div class="bfpair">
@@ -1525,7 +1794,8 @@ function bfHome(){
         <li>Grünfilter (rotfrei): Gefäße erscheinen dunkel und kontrastreich</li><li>Mittlere bis hohe Vergrößerung, diffus und fokal beleuchten</li>
         <li>Notieren: Anzahl, Verlauf (woher, wohin), Kaliber im Vergleich zu den Nachbargefäßen, endet im Herd ja oder nein</li><li>Foto mit und ohne Grünfilter</li></ul></div></section>`;
   $("#back").onclick = ()=>(bfBack || (()=>fachView("Biomedizin")))();
-  $("#bffreeh").onchange = e=>bfSetFree(e.target.checked);
+  app.querySelectorAll(".bfdet").forEach(d=>d.addEventListener("toggle", ()=>{ const box = d.querySelector(".bfpair"); if(!d.open || box.childElementCount) return;
+    if(d.dataset.atlas) box.innerHTML = bfAtlasHtml(d.dataset.atlas); else { const s = BF_SCALE.find(x=>x[0] === d.dataset.scale); box.innerHTML = bfScaleHtml(...s); } }));
   app.querySelectorAll(".bflv").forEach(b=>b.onclick = ()=>{ bfLevel = +b.dataset.lv; bfStat = { n: 0, ok: 0 }; bfLast = null; bfTrain(); });
   window.scrollTo(0,0);
 }
@@ -1536,13 +1806,10 @@ function bfNew(seed){
   for(let k = 0; k < 6; k++){ const c = bfCase(Math.floor(Math.random() * 1e9)); if(c.t !== bfLast) return c; }
   return bfCase(Math.floor(Math.random() * 1e9));
 }
-/* Freifeld: in Stufe 1 und 2 selbst eintippen statt anklicken */
-let bfFree = (()=>{ try{ return localStorage.getItem("ml-bffree") === "1"; }catch(e){ return false; } })();
-function bfSetFree(v){ bfFree = !!v; try{ localStorage.setItem("ml-bffree", bfFree ? "1" : "0"); }catch(e){} }
-const bfCountTxt = ()=>bfStat.n ? `${bfStat.ok} von ${bfStat.n} Befunden ${bfLevel === 1 ? "richtig" : "fehlerfrei"}` : "Training";
+const bfCountTxt = ()=>bfStat.n ? `${bfStat.ok} von ${bfStat.n} Befunden ${bfLevel === 1 ? "fehlerfrei" : "richtig"}` : "Training";
 function bfHead(c){
   return `<div class="top"><button class="link" id="back">‹ Befunde</button><span class="count">${bfCountTxt()}</span></div>
-    <div class="qtitle">${BF_LV[bfLevel]}${bfLevel < 3 && bfFree ? " · Freifeld" : ""} · ${c.eye === "R" ? "Rechtes" : "Linkes"} Auge</div>`;
+    <div class="qtitle">${BF_LV[bfLevel]} · ${c.eye === "R" ? "Rechtes" : "Linkes"} Auge</div>`;
 }
 const bfAnam = c=>c.anam ? `<p class="bfanam"><b>Anamnese:</b> ${esc(c.anam)}</p>` : "";
 /* Statistik: ein Fall zählt einmal; Korrekturen ändern nur, ob er als richtig zählt */
@@ -1550,40 +1817,53 @@ function bfStatSet(c, ok){
   if(c.okAll == null){ if(ok) bfStat.ok++; } else if(c.okAll !== ok) bfStat.ok += ok ? 1 : -1;
   c.okAll = ok; const el = app.querySelector(".top .count"); if(el) el.textContent = bfCountTxt();
 }
+const bfGroup = f=>`<div class="bfg" data-f="${f.k}"><div class="bft">${esc(f.t)}</div><div class="bfc${f.clock ? " clock" : ""}${f.k === "befund" ? " names" : ""}">${f.o.map((o, i)=>`<button data-v="${f.clock ? (i === 0 ? 12 : i) % 12 : i}">${esc(o)}</button>`).join("")}</div></div>`;
+function bfBind(c, F){
+  app.querySelectorAll(".bfg:not(.bound)").forEach(gr=>{ const f = F.find(x=>x.k === gr.dataset.f); gr.classList.add("bound");
+    gr.querySelectorAll("button").forEach(b=>b.onclick = ()=>{ if(gr.classList.contains("done")) return; const v = +b.dataset.v;
+      if(f.multi){ const last = f.o.length - 1; let s = new Set(c.pick[f.k] || []); if(v === last) s = new Set([last]); else { s.delete(last); s.has(v) ? s.delete(v) : s.add(v); } c.pick[f.k] = [...s]; }
+      else c.pick[f.k] = v;
+      gr.querySelectorAll("button").forEach(x=>x.classList.toggle("on", f.multi ? c.pick[f.k].includes(+x.dataset.v) : +x.dataset.v === c.pick[f.k])); }); });
+}
+/* eine Gruppe auswerten und einfärben; true = richtig */
+function bfMark(c, f){
+  const gr = app.querySelector(`.bfg[data-f="${f.k}"]`), t = bfTruth(c, f), p = c.pick[f.k];
+  const right = f.multi ? JSON.stringify((p || []).slice().sort()) === JSON.stringify(t) : p === t;
+  gr.classList.add("done", right ? "ok" : "no");
+  gr.querySelectorAll("button").forEach(b=>{ const v = +b.dataset.v, isT = f.multi ? t.includes(v) : v === t, isP = f.multi ? (p || []).includes(v) : v === p;
+    b.disabled = true; if(isT) b.classList.add("good"); else if(isP) b.classList.add("bad"); });
+  return right;
+}
 function bfTrain(seed){
   currentView = "bftrain"; setTab("lernen");
   const c = bfCur = bfNew(seed); bfLast = c.t; c.pick = {}; c.okAll = null;
   const img = `<div class="bfbig">${bfDraw(c)}</div><details class="bfzoom"><summary>Lupe: Ausschnitt vergrößern</summary>${bfDraw(c, true)}</details>`;
-  if(bfLevel === 3){
+  if(bfLevel === 2){
     app.innerHTML = `${bfHead(c)}<p class="q">Was siehst du? Benenne den Befund, beschreibe ihn und sag, was du tust.</p>${bfAnam(c)}${img}
-      <textarea id="bftxt" class="otxt" placeholder="z. B. Befund, Lage (Uhrzeit), Größe in mm, Merkmale, Vorgehen" aria-label="Deine Befundbeschreibung"></textarea>
+      <textarea id="bftxt" class="otxt" placeholder="z. B. Befund, Lage, Größe in mm oder Grad, Merkmale, Vorgehen" aria-label="Deine Befundbeschreibung"></textarea>
       <p class="hint">Stichworte reichen. Die App wertet deinen Text automatisch aus.</p>
       <div id="bfkp"></div><button class="primary" id="bfcheck">Auswerten</button><div id="bffb"></div>`;
     $("#back").onclick = bfHome; $("#bfcheck").onclick = bfReveal; window.scrollTo(0,0); return;
   }
-  const F = bfFields(c, bfLevel), q = bfLevel === 1 ? "Welcher Befund ist das?" : "Dokumentiere den Befund.";
-  const sw = `<button class="link bffree" id="bffree">${bfFree ? "Antworten zum Anklicken" : "Freifeld: selbst eintippen"}</button>`;
-  if(bfFree){
-    app.innerHTML = `${bfHead(c)}<p class="q">${q} ${sw}</p>${bfAnam(c)}${img}
-      <div id="bfform">${F.map((f, j)=>`<div class="bfg" data-f="${f.k}"><label class="bft" for="bfi-${f.k}">${esc(f.t)}</label><input id="bfi-${f.k}" class="bfin" data-j="${j}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="${j === F.length - 1 ? "done" : "next"}" placeholder="${esc(BF_PH[f.k] || "eintippen")}"></div>`).join("")}</div>
-      <button class="primary" id="bfcheck">Auswerten</button><div id="bffb"></div>`;
-    const ins = [...app.querySelectorAll(".bfin")];
-    ins.forEach((inp, j)=>inp.onkeydown = e=>{ if(e.key !== "Enter") return; e.preventDefault(); if(j < ins.length - 1) ins[j + 1].focus(); else bfCheckFree(); });
-    $("#bfcheck").onclick = bfCheckFree;
-  } else {
-    app.innerHTML = `${bfHead(c)}<p class="q">${q} ${sw}</p>${bfAnam(c)}${img}
-      <div id="bfform">${F.map(f=>`<div class="bfg" data-f="${f.k}"><div class="bft">${esc(f.t)}</div><div class="bfc${f.clock ? " clock" : ""}${f.k === "befund" ? " names" : ""}">${f.o.map((o, i)=>`<button data-v="${f.clock ? (i === 0 ? 12 : i) % 12 : i}">${esc(o)}</button>`).join("")}</div></div>`).join("")}</div>
-      <button class="primary" id="bfcheck">Prüfen</button><div id="bffb"></div>`;
-    app.querySelectorAll(".bfg").forEach(gr=>{ const f = F.find(x=>x.k === gr.dataset.f);
-      gr.querySelectorAll("button").forEach(b=>b.onclick = ()=>{ if(gr.classList.contains("done")) return; const v = +b.dataset.v;
-        if(f.multi){ const last = f.o.length - 1; let s = new Set(c.pick[f.k] || []); if(v === last) s = new Set([last]); else { s.delete(last); s.has(v) ? s.delete(v) : s.add(v); } c.pick[f.k] = [...s]; }
-        else c.pick[f.k] = v;
-        gr.querySelectorAll("button").forEach(x=>x.classList.toggle("on", f.multi ? c.pick[f.k].includes(+x.dataset.v) : +x.dataset.v === c.pick[f.k])); }); });
-    $("#bfcheck").onclick = bfCheck;
-  }
+  const F = bfFields(c);
+  app.innerHTML = `${bfHead(c)}<p class="q">Welcher Befund ist das?</p>${bfAnam(c)}${img}
+    <div id="bfform">${bfGroup(F[0])}</div><div id="bfname"></div><div id="bfdocf"></div>
+    <button class="primary" id="bfcheck">Weiter</button><div id="bffb"></div>`;
+  bfBind(c, F);
   $("#back").onclick = bfHome;
-  $("#bffree").onclick = ()=>{ bfSetFree(!bfFree); bfTrain(c.seed); };
+  $("#bfcheck").onclick = bfStep2;
   window.scrollTo(0,0);
+}
+/* Schritt 2: Name auswerten, dann die Doku-Felder des richtigen Befunds zeigen */
+function bfStep2(){
+  const c = bfCur, F = bfFields(c);
+  if(c.pick.befund == null) return;
+  const ok = bfMark(c, F[0]), wrong = ok ? null : c.bopt[c.pick.befund];
+  $("#bfname").innerHTML = `<div class="fb ${ok ? "ok" : "no"}" role="status"><strong>${ok ? "Richtig." : "Nicht ganz."} Das ist: ${esc(bfName(c))}.</strong></div>${bfCmp(wrong)}<p class="q">Dokumentiere den Befund.</p>`;
+  $("#bfdocf").innerHTML = F.slice(1).map(bfGroup).join("");
+  bfBind(c, F);
+  $("#bfcheck").textContent = "Prüfen"; $("#bfcheck").onclick = bfCheck;
+  $("#bfname").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function bfSolution(c){
   const warn = BF_T[c.t].pig ? c.w.map(k=>BF_WARN[c.loc][k]).filter(Boolean) : [];
@@ -1593,50 +1873,26 @@ function bfSolution(c){
 }
 const bfCmp = k=>k ? `<p class="small"><b>Zum Vergleich, ${esc(BF_T[k].name)}:</b> ${esc(BF_T[k].merk)}</p>` : "";
 function bfCheck(){
-  const c = bfCur, F = bfFields(c, bfLevel); let ok = 0;
-  if(bfLevel === 1 && c.pick.befund == null) return;
-  F.forEach(f=>{ const gr = app.querySelector(`.bfg[data-f="${f.k}"]`), t = bfTruth(c, f), p = c.pick[f.k];
-    const right = f.multi ? JSON.stringify((p || []).slice().sort()) === JSON.stringify(t) : p === t; if(right) ok++;
-    gr.classList.add("done", right ? "ok" : "no");
-    gr.querySelectorAll("button").forEach(b=>{ const v = +b.dataset.v, isT = f.multi ? t.includes(v) : v === t, isP = f.multi ? (p || []).includes(v) : v === p;
-      b.disabled = true; if(isT) b.classList.add("good"); else if(isP) b.classList.add("bad"); }); });
+  const c = bfCur, F = bfFields(c); let ok = app.querySelector('.bfg[data-f="befund"]').classList.contains("ok") ? 1 : 0;
+  F.slice(1).forEach(f=>{ if(bfMark(c, f)) ok++; });
   bfStat.n++; bfStatSet(c, ok === F.length);
-  const wrongName = c.pick.befund != null && c.bopt[c.pick.befund] !== c.t ? c.bopt[c.pick.befund] : null;
-  $("#bfcheck").remove(); $("#bffree").remove();
-  $("#bffb").innerHTML = `<div class="fb ${ok === F.length ? "ok" : "no"}" role="status"><strong>${bfLevel === 1 ? (ok ? "Richtig." : "Nicht ganz.") + ` Das ist: ${esc(bfName(c))}.` : `${ok} von ${F.length} Angaben richtig.`}</strong></div>
-    ${bfSolution(c)}${bfCmp(wrongName)}<button class="primary" id="bfnext">Nächster Befund</button>`;
+  $("#bfcheck").remove();
+  $("#bffb").innerHTML = `<div class="fb ${ok === F.length ? "ok" : "no"}" role="status"><strong>${ok} von ${F.length} Angaben richtig.</strong></div>
+    ${bfSolution(c)}<button class="primary" id="bfnext">Nächster Befund</button>`;
   $("#bfnext").onclick = ()=>bfTrain();
   $("#bffb").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ------------------ Freitext automatisch auswerten ------------------ */
-const BF_PH = { befund: "Name des Befunds", lage: "z. B. 3 Uhr", abst: "in mm oder limbusnah/limbusfern", gr: "in mm, z. B. 2,5", grh: "in mm, z. B. 1,5", aus: "in mm ab Limbus", tief: "in mm ab Limbus", bes: "Besonderheiten oder „keine“", vorg: "Was tust du?" };
-/* Wortgruppen je Antwortmöglichkeit; die längste passende Gruppe gewinnt („nicht erhaben“ schlägt „erhaben“) */
-const BF_FS = {
-  form: [["rund", "kreisrund", "kreisfoermig", "rundlich"], ["oval", "laenglich", "elliptisch", "eifoermig"], ["unregelmaessig", "irregulaer", "zackig", "gelappt", "unfoermig", "bizarr", "nicht rund"]],
-  rand: [["scharf", "scharf begrenzt", "klar begrenzt", "deutlich begrenzt", "glatt begrenzt", "scharfrandig", "gut abgrenzbar", "glatt"], ["unscharf", "unscharf begrenzt", "verwaschen", "ausgefranst", "diffus", "unklar begrenzt", "nicht scharf", "nicht scharf begrenzt", "schlecht abgrenzbar", "unregelmaessig begrenzt", "nicht klar begrenzt"]],
-  farbe: [["hellbraun", "einheitlich hellbraun", "hell braun", "beige", "gelbbraun"], ["dunkelbraun", "einheitlich dunkelbraun", "dunkel braun", "schwarzbraun", "schwarz"], ["ungleichmaessig", "ungleichmaessig pigmentiert", "mehrfarbig", "gefleckt", "fleckig", "inhomogen", "unterschiedlich", "nicht einheitlich", "uneinheitlich"], ["kaum pigmentiert", "wenig pigmentiert", "schwach pigmentiert", "amelanotisch", "pigmentarm", "unpigmentiert", "nicht pigmentiert", "rosa", "blass"]],
-  hoehe: [["flach", "plan", "eben", "nicht erhaben", "nicht prominent", "im niveau"], ["erhaben", "prominent", "knotig", "vorgewoelbt", "gewoelbt", "erhoeht", "knoten", "leicht erhaben"]],
-  hhb: [["nein", "endet vor dem limbus", "vor dem limbus", "nicht auf der hornhaut", "nicht auf die hornhaut", "nicht ueber den limbus", "hornhaut frei", "limbus frei", "nur bindehaut"], ["ja", "ueber den limbus", "auf die hornhaut", "auf der hornhaut", "in die hornhaut", "hornhaut betroffen", "ueberschreitet den limbus"]],
-  ring: [["boegen", "bogen", "oben und unten", "nicht geschlossen", "halbmond", "sichel", "teilweise", "kein ring", "kein geschlossener ring", "offen", "segment"], ["ring", "ringfoermig", "geschlossen", "geschlossener ring", "rundum", "zirkulaer", "komplett", "vollstaendig", "ganzer ring", "360"]],
-  anz: [["einzeln", "einzelner", "einzelne", "ein fleck", "ein punkt", "einer", "nur einer", "eins", "solitaer", "1"], ["mehrere", "viele", "einige", "ein paar", "verstreut", "zahlreich", "multipel", "mehr als einer", "gruppe"]],
-  abst: [["limbusnah", "am limbus", "nah am limbus", "nahe am limbus", "direkt am limbus", "limbus nah", "angrenzend"], ["limbusfern", "limbus fern", "weit vom limbus", "entfernt vom limbus", "fern"]],
-};
-const BF_BES = {
-  iri: [["gefaess", "eigengefaess", "eigene gefaesse", "vaskularis", "blutgefaess", "durchblutet"], ["pupillenverziehung", "pupille verzogen", "verzogene pupille", "pupillenentrundung", "entrundet", "entrundung", "korektopie", "verziehung"], ["ectropion", "ektropion", "ectropium", "ektropium", "uveae", "pigmentsaum"], ["pigmentaussaat", "aussaat", "pigmentstaub", "pigmentdispersion", "satelliten", "pigmentkoernchen", "pigmentpartikel"]],
-  bin: [["zyste", "zysten", "cyste", "cysten", "blaeschen", "zystisch"], ["ernaehrungsgefaess", "feeder", "gefaess", "versorgungsgefaess", "zufuehrend", "erweiterte gefaesse"]],
-};
-/* Felder mit Zahl: wahrer Wert in mm und Einteilung wie bei den Antwortknöpfen */
-const BF_NUM = { gr: [c=>c.size, n=>n < 3 ? 0 : n <= 5 ? 1 : 2], grh: [c=>c.size, n=>n < 1.5 ? 0 : n <= 3 ? 1 : 2], aus: [c=>c.ext, n=>n < 2 ? 0 : n <= 4 ? 1 : 2], tief: [c=>c.depth, n=>n <= 1 ? 0 : n <= 2 ? 1 : 2], abst: [c=>c.limb, n=>n <= 1 ? 0 : n >= 2 ? 1 : null] };
-const BF_NEG = new Set(["kein", "keine", "keinen", "keiner", "keinerlei", "ohne", "nicht"]);
 const bfWm = (w, p)=>w === p || (p.length >= 5 && w.startsWith(p)) || (p.length >= 6 && Math.abs(w.length - p.length) <= (p.length >= 9 ? 2 : 1) && lev(w, p) <= (p.length >= 9 ? 2 : 1));
 /* Stelle, an der die Wortgruppe p im Text steht, sonst -1 */
 function bfPhrase(words, p){ const pw = p.split(" "); for(let i = 0; i + pw.length <= words.length; i++) if(pw.every((x, j)=>bfWm(words[i + j], x))) return i; return -1; }
+/* Wortgruppen je Antwort; die längste passende Gruppe gewinnt („nicht auf der Hornhaut“ schlägt „auf der Hornhaut“) */
 function bfOpt(groups, text){
   const words = bfNorm(text).split(" ").filter(Boolean), sc = groups.map(g=>Math.max(0, ...g.map(p=>bfPhrase(words, p) >= 0 ? p.split(" ").length : 0)));
   const best = Math.max(...sc); return best > 0 && sc.filter(s=>s === best).length === 1 ? sc.indexOf(best) : null;
 }
-function bfNum(text){ const m = String(text).replace(/(\d),(\d)/g, "$1.$2").match(/\d+(?:\.\d+)?/g); return m ? m.map(Number) : []; }
+const BF_HHB = [["endet vor dem limbus", "vor dem limbus", "nicht auf der hornhaut", "nicht auf die hornhaut", "nicht ueber den limbus", "hornhaut frei", "limbus frei", "nur bindehaut"], ["ueber den limbus", "auf die hornhaut", "auf der hornhaut", "in die hornhaut", "hornhaut betroffen", "ueberschreitet den limbus"]];
 /* Zahlen mit „mm“ dahinter, auch Bereiche wie „2–3 mm“ */
 function bfMmVals(raw){ const out = [], re = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|bis)\s*(\d+(?:[.,]\d+)?))?\s*(?:mm|millimeter)/gi; let m;
   while((m = re.exec(raw))){ const a = +m[1].replace(",", "."), b = m[2] ? +m[2].replace(",", ".") : a; out.push([Math.min(a, b), Math.max(a, b)]); } return out; }
@@ -1654,57 +1910,7 @@ const bfVorgOk = (lv, fl)=>lv === 0 ? fl.v0 && !fl.v2 : lv === 1 ? fl.v1 || fl.v
 /* Lösungspunkt Vorgehen: Dringlichkeit muss passen; ohne erkennbare Maßnahme zählen die Stichworte des Befunds */
 const bfVorgM = (c, re)=>(norm, raw)=>{ const fl = bfVorgFlags(raw); return fl.v0 || fl.v1 || fl.v2 ? bfVorgOk(c.vorg, fl) : re.test(norm); };
 const bfKpTest = (m, norm, raw)=>typeof m === "function" ? !!m(norm, raw) : !!(m && m.test(norm));
-/* Ein Freifeld auswerten: ok, erkannt als (Text) */
-function bfParseF(c, f, raw){
-  const txt = String(raw || "").trim(), t = bfTruth(c, f);
-  if(!txt) return { ok: false, txt: "" };
-  if(f.k === "befund"){ const found = bfFind(txt), other = [...found].filter(k=>k !== c.t && !(BF_T[k].pig && BF_T[c.t].pig && BF_T[k].sus === BF_T[c.t].sus));
-    return { ok: found.has(c.t) && !other.length, txt: found.size ? [...found].map(k=>BF_T[k].name).filter((n, i, a)=>a.indexOf(n) === i).join(", ") : "", other: other[0] }; }
-  if(f.clock){ const h = bfNum(txt).find(n=>n >= 1 && n <= 12 && Number.isInteger(n)); return h ? { ok: h % 12 === t, txt: `${h} Uhr` } : { ok: false, txt: "" }; }
-  if(f.k === "vorg"){ const fl = bfVorgFlags(txt), v = fl.v2 ? 2 : fl.v1 && !fl.v0 ? 1 : fl.v0 ? 0 : fl.v1 ? 1 : null;
-    return { ok: bfVorgOk(t, fl), txt: v == null ? "" : BF_VORG[v] + (v === 0 && fl.v1 ? " (mit Arzt)" : "") }; }
-  if(f.multi){ const words = bfNorm(txt).split(" ").filter(Boolean), last = f.o.length - 1, s = [];
-    BF_BES[c.loc].forEach((g, i)=>{ if(g.some(p=>{ const at = bfPhrase(words, p); return at >= 0 && !words.slice(Math.max(0, at - 2), at).some(w=>BF_NEG.has(w)); })) s.push(i); });
-    if(!s.length && words.some(w=>BF_NEG.has(w) || w === "nichts" || w === "unauffaellig")) s.push(last);
-    return s.length ? { ok: JSON.stringify(s) === JSON.stringify(t), txt: s.map(i=>f.o[i]).join(", ") } : { ok: false, txt: "" }; }
-  let v = BF_FS[f.k] ? bfOpt(BF_FS[f.k], txt) : null, how = v == null ? "" : f.o[v];
-  const N = BF_NUM[f.k];
-  if(v == null && N){ const n = bfNum(txt)[0], val = N[0](c);
-    if(n != null){ const cat = N[1](n), ok = cat === t || (isFinite(val) && Math.abs(n - val) <= bfTol(val)); return { ok, txt: `${bfDe(n)} mm` }; } }
-  return v == null ? { ok: false, txt: "" } : { ok: v === t, txt: how };
-}
-function bfTruthTxt(c, f){
-  const t = bfTruth(c, f), N = BF_NUM[f.k], v = N && N[0](c);
-  if(f.k === "befund") return bfName(c);
-  if(f.clock) return `${c.hour} Uhr`;
-  if(f.multi) return t.map(i=>f.o[i]).join(", ");
-  return v != null && isFinite(v) ? `${f.o[t].replace(/ \(.*\)$/, "")} (ca. ${bfDe(bfR1(v))} mm)` : f.o[t];
-}
-function bfCheckFree(){
-  const c = bfCur, F = bfFields(c, bfLevel), ins = [...app.querySelectorAll(".bfin")];
-  if(!ins.some(i=>i.value.trim())){ ins[0].focus(); return; }
-  c.res = F.map((f, j)=>{ ins[j].readOnly = true; return bfParseF(c, f, ins[j].value); });
-  F.forEach((f, j)=>{ const r = c.res[j];
-    app.querySelector(`.bfg[data-f="${f.k}"]`).insertAdjacentHTML("beforeend", `<div class="bfres small"><span>${r.txt ? "Erkannt: " + esc(r.txt) : ins[j].value.trim() ? "Nicht erkannt" : "Keine Angabe"}</span> · <span>Richtig: ${esc(bfTruthTxt(c, f))}</span> <button class="link bffix" data-j="${j}"></button></div>`); });
-  bfStat.n++;
-  const wrongName = c.res[0].other || null;
-  $("#bfcheck").remove(); $("#bffree").remove();
-  $("#bffb").innerHTML = `<div class="fb" id="bfsum" role="status"></div><p class="small">Automatisch ausgewertet. Hat die App dich falsch verstanden, tipp bei der Angabe auf „doch richtig“ oder „doch falsch“.</p>
-    ${bfSolution(c)}${bfCmp(wrongName)}<button class="primary" id="bfnext">Nächster Befund</button>`;
-  app.querySelectorAll(".bffix").forEach(b=>b.onclick = ()=>{ const r = c.res[+b.dataset.j]; r.ok = !r.ok; r.fixed = !r.fixed; bfFreeUpd(); });
-  $("#bfnext").onclick = ()=>bfTrain();
-  bfFreeUpd();
-  $("#bffb").scrollIntoView({ behavior: "smooth", block: "start" });
-}
-function bfFreeUpd(){
-  const c = bfCur, F = bfFields(c, bfLevel), ok = c.res.filter(r=>r.ok).length, all = ok === c.res.length;
-  F.forEach((f, j)=>{ const r = c.res[j], gr = app.querySelector(`.bfg[data-f="${f.k}"]`); gr.classList.add("done"); gr.classList.toggle("ok", r.ok); gr.classList.toggle("no", !r.ok);
-    gr.querySelector(".bffix").textContent = r.fixed ? "Korrektur zurücknehmen" : r.ok ? "doch falsch" : "doch richtig"; });
-  bfStatSet(c, all);
-  const s = $("#bfsum"); s.className = "fb " + (all ? "ok" : "no");
-  s.innerHTML = `<strong>${bfLevel === 1 ? (all ? "Richtig." : "Nicht ganz.") + ` Das ist: ${esc(bfName(c))}.` : `${ok} von ${F.length} Angaben richtig.`}</strong>`;
-}
-/* Stufe 3: Text automatisch auswerten, einzelne Punkte korrigierbar */
+/* Stufe 2: Text automatisch auswerten, einzelne Punkte korrigierbar */
 function bfReveal(){
   const c = bfCur, inp = $("#bftxt"), txt = inp.value;
   if(!txt.trim()){ inp.focus(); return; }
