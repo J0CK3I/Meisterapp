@@ -716,6 +716,113 @@ function preResult(X, r){
 }
 
 
+/* Fotofälle für das Befunde-Training: frei lizenzierte Augenfotos, Befund nachträglich eingefügt.
+   Erzeugt mit tools/photos/export.py, nicht von Hand ändern. */
+const BF_PH_SRC = {"b02": {"f": "A human male brown eye.jpg", "a": "Bobbyphotographer", "l": "CC0", "u": "https://commons.wikimedia.org/wiki/File:A_human_male_brown_eye.jpg"}, "b04": {"f": "GreenEye3.jpg", "a": "Skitterphoto", "l": "CC0", "u": "https://commons.wikimedia.org/wiki/File:GreenEye3.jpg"}, "b05": {"f": "Eye 5787.JPG", "a": "Biswarup Ganguly", "l": "CC BY-SA 3.0", "u": "https://commons.wikimedia.org/wiki/File:Eye_5787.JPG"}, "b07": {"f": "Human eye with blood vessels.jpg", "a": "ROTFLOLEB", "l": "CC BY-SA 3.0", "u": "https://commons.wikimedia.org/wiki/File:Human_eye_with_blood_vessels.jpg"}, "b09": {"f": "Ambereye.jpg", "a": "Brazilianboy94", "l": "CC0", "u": "https://commons.wikimedia.org/wiki/File:Ambereye.jpg"}, "b10": {"f": "Eyejf.jpg", "a": "Ramon FVelasquez", "l": "CC BY-SA 3.0", "u": "https://commons.wikimedia.org/wiki/File:Eyejf.jpg"}, "b11": {"f": "Blue eye 2.jpg", "a": "Chianti", "l": "FAL", "u": "https://commons.wikimedia.org/wiki/File:Blue_eye_2.jpg"}};
+const BF_PH = [
+{"id":"ephelis_0","f":"img/bf/ephelis_0.f74a75af.jpg","t":"ephelis","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[724.5,454.8,167.2],"p":{"anz":0,"dots":[0]}},
+{"id":"ephelis_1","f":"img/bf/ephelis_1.9827203f.jpg","t":"ephelis","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[529.0,374.7,487.5],"p":{"anz":1,"dots":[0,0,0,0]}},
+{"id":"ephelis_2","f":"img/bf/ephelis_2.c04af2f4.jpg","t":"ephelis","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[590.7,185.8,141.5],"p":{"anz":0,"dots":[0]}},
+{"id":"ephelis_3","f":"img/bf/ephelis_3.585d457e.jpg","t":"ephelis","s":"b04","eye":"L","w":768,"h":512,"pxmm":26.67,"z":[384,256,333.3],"p":{"anz":1,"dots":[0,0,0,0,0,0]}},
+{"id":"pinguecula_0","f":"img/bf/pinguecula_0.009456ab.jpg","t":"pinguecula","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[877.2,374.7,432.5],"p":{"hour":3,"size":4.3,"hhb":0,"gap":0.8}},
+{"id":"pinguecula_1","f":"img/bf/pinguecula_1.d49b29f4.jpg","t":"pinguecula","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[196.6,339.8,411.2],"p":{"hour":9,"size":4.5,"hhb":0,"gap":0.6}},
+{"id":"pinguecula_2","f":"img/bf/pinguecula_2.2acd6a21.jpg","t":"pinguecula","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[253.5,364.2,355.5],"p":{"hour":9,"size":3.3,"hhb":0,"gap":0.7}},
+{"id":"pinguecula_3","f":"img/bf/pinguecula_3.c4b39195.jpg","t":"pinguecula","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[259.0,400.5,355.6],"p":{"hour":9,"size":3.3,"hhb":0,"gap":0.7}},
+{"id":"pinguecula_4","f":"img/bf/pinguecula_4.0fc0ef57.jpg","t":"pinguecula","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[205.6,341.7,372.7],"p":{"hour":9,"size":4.0,"hhb":0,"gap":0.6}},
+{"id":"hyposphagma_0","f":"img/bf/hyposphagma_0.d1ec7383.jpg","t":"hyposphagma","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[203.5,339.8,567.2],"p":{"hour":9,"size":11}},
+{"id":"hyposphagma_1","f":"img/bf/hyposphagma_1.855cf736.jpg","t":"hyposphagma","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[275.6,228.4,390.0],"p":{"hour":10,"size":9}},
+{"id":"hyposphagma_2","f":"img/bf/hyposphagma_2.64099302.jpg","t":"hyposphagma","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[316.1,528.2,463.4],"p":{"hour":8,"size":8}},
+{"id":"hyposphagma_3","f":"img/bf/hyposphagma_3.77075efc.jpg","t":"hyposphagma","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[261.8,492.9,640.2],"p":{"hour":8,"size":9}},
+{"id":"hyposphagma_4","f":"img/bf/hyposphagma_4.cc488f27.jpg","t":"hyposphagma","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[746.9,477.3,355.0],"p":{"hour":4,"size":8}},
+{"id":"rotung_0","f":"img/bf/rotung_0.eff2a65c.jpg","t":"rotung","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[149.5,339.8,495.1],"p":{"grad":1}},
+{"id":"rotung_1","f":"img/bf/rotung_1.124595ef.jpg","t":"rotung","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[1026.6,364.2,585.2],"p":{"grad":1}},
+{"id":"rotung_2","f":"img/bf/rotung_2.46136b76.jpg","t":"rotung","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[149.5,339.8,495.1],"p":{"grad":2}},
+{"id":"rotung_3","f":"img/bf/rotung_3.2d3bbca1.jpg","t":"rotung","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[173.8,364.2,585.2],"p":{"grad":2}},
+{"id":"rotung_4","f":"img/bf/rotung_4.6a918c9f.jpg","t":"rotung","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[870.9,339.8,495.1],"p":{"grad":3}},
+{"id":"rotung_5","f":"img/bf/rotung_5.2f88c717.jpg","t":"rotung","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[1026.6,364.2,585.2],"p":{"grad":3}},
+{"id":"rotung_6","f":"img/bf/rotung_6.96870478.jpg","t":"rotung","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[870.9,339.8,495.1],"p":{"grad":4}},
+{"id":"rotung_7","f":"img/bf/rotung_7.3355aabc.jpg","t":"rotung","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[1026.6,364.2,585.2],"p":{"grad":4}},
+{"id":"limbal_0","f":"img/bf/limbal_0.b0643341.jpg","t":"limbal","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[295.0,374.7,390.0],"p":{"grad":1}},
+{"id":"limbal_1","f":"img/bf/limbal_1.59173720.jpg","t":"limbal","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[856.6,400.5,416.9],"p":{"grad":1}},
+{"id":"limbal_2","f":"img/bf/limbal_2.ca0a1c47.jpg","t":"limbal","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[763.0,374.7,390.0],"p":{"grad":2}},
+{"id":"limbal_3","f":"img/bf/limbal_3.7eb9e005.jpg","t":"limbal","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[356.3,400.5,416.9],"p":{"grad":2}},
+{"id":"limbal_4","f":"img/bf/limbal_4.5b361f0b.jpg","t":"limbal","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[763.0,374.7,390.0],"p":{"grad":3}},
+{"id":"limbal_5","f":"img/bf/limbal_5.cc10d612.jpg","t":"limbal","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[356.3,400.5,416.9],"p":{"grad":3}},
+{"id":"limbal_6","f":"img/bf/limbal_6.abdcc81f.jpg","t":"limbal","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[763.0,374.7,390.0],"p":{"grad":4}},
+{"id":"limbal_7","f":"img/bf/limbal_7.634bf3fa.jpg","t":"limbal","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[856.6,400.5,416.9],"p":{"grad":4}},
+{"id":"arcus_0","f":"img/bf/arcus_0.1bad4347.jpg","t":"arcus","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[512.0,512.1,426.0],"p":{"ring":1,"bw":1.3,"gap":0.4}},
+{"id":"arcus_1","f":"img/bf/arcus_1.95d14b62.jpg","t":"arcus","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[606.5,600.6,500.2],"p":{"ring":0,"bw":1.1,"gap":0.6}},
+{"id":"arcus_2","f":"img/bf/arcus_2.9c4d0d69.jpg","t":"arcus","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[510.2,509.6,424.4],"p":{"ring":1,"bw":1.1,"gap":0.4}},
+{"id":"arcus_3","f":"img/bf/arcus_3.fa997d28.jpg","t":"arcus","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[529.0,561.9,468.0],"p":{"ring":0,"bw":1.5,"gap":0.6}},
+{"id":"infiltrat_0","f":"img/bf/infiltrat_0.4baba0fb.jpg","t":"infiltrat","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[473.7,477.1,250.1],"p":{"hour":8,"size":1.3}},
+{"id":"infiltrat_1","f":"img/bf/infiltrat_1.f0e73c55.jpg","t":"infiltrat","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[512.0,498.8,213.0],"p":{"hour":6,"size":1.2}},
+{"id":"infiltrat_2","f":"img/bf/infiltrat_2.c1eddd2d.jpg","t":"infiltrat","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[654.4,339.8,263.9],"p":{"hour":3,"size":2.1}},
+{"id":"infiltrat_3","f":"img/bf/infiltrat_3.1539608b.jpg","t":"infiltrat","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[434.3,210.7,263.8],"p":{"hour":11,"size":1.9}},
+{"id":"bleph_0","f":"img/bf/bleph_0.a003a53f.jpg","t":"bleph","s":"b10","eye":"R","w":1200,"h":800,"pxmm":33.41,"z":[456.7,501.5,367.5],"p":{"grad":1,"tt":0.32}},
+{"id":"bleph_1","f":"img/bf/bleph_1.e3db4b4a.jpg","t":"bleph","s":"b07","eye":"R","w":1200,"h":800,"pxmm":36.59,"z":[418.0,569.0,402.5],"p":{"grad":1,"tt":0.32}},
+{"id":"bleph_2","f":"img/bf/bleph_2.20d2c95b.jpg","t":"bleph","s":"b10","eye":"R","w":1200,"h":800,"pxmm":33.41,"z":[456.7,501.5,367.5],"p":{"grad":2,"tt":0.32}},
+{"id":"bleph_3","f":"img/bf/bleph_3.5684c2e8.jpg","t":"bleph","s":"b07","eye":"R","w":1200,"h":800,"pxmm":36.59,"z":[418.0,569.0,402.5],"p":{"grad":2,"tt":0.32}},
+{"id":"bleph_4","f":"img/bf/bleph_4.64176235.jpg","t":"bleph","s":"b10","eye":"R","w":1200,"h":800,"pxmm":33.41,"z":[764.0,533.1,367.5],"p":{"grad":3,"tt":0.68}},
+{"id":"bleph_5","f":"img/bf/bleph_5.ecaa5947.jpg","t":"bleph","s":"b07","eye":"R","w":1200,"h":800,"pxmm":36.59,"z":[418.0,569.0,402.5],"p":{"grad":3,"tt":0.32}},
+{"id":"bleph_6","f":"img/bf/bleph_6.b9252dd7.jpg","t":"bleph","s":"b10","eye":"R","w":1200,"h":800,"pxmm":33.41,"z":[456.7,501.5,367.5],"p":{"grad":4,"tt":0.32}},
+{"id":"bleph_7","f":"img/bf/bleph_7.50d455c9.jpg","t":"bleph","s":"b07","eye":"R","w":1200,"h":800,"pxmm":36.59,"z":[418.0,569.0,402.5],"p":{"grad":4,"tt":0.32}},
+{"id":"hordeolum_0","f":"img/bf/hordeolum_0.db139271.jpg","t":"hordeolum","s":"b05","eye":"R","w":620,"h":413,"pxmm":12.17,"z":[334.0,302.5,170.3],"p":{"lidl":1,"tt":0.56,"size":5.4}},
+{"id":"hordeolum_1","f":"img/bf/hordeolum_1.6d6fa016.jpg","t":"hordeolum","s":"b10","eye":"R","w":1200,"h":800,"pxmm":33.41,"z":[689.5,564.0,467.8],"p":{"lidl":1,"tt":0.59,"size":5.0}},
+{"id":"hordeolum_2","f":"img/bf/hordeolum_2.9ef25168.jpg","t":"hordeolum","s":"b07","eye":"R","w":1200,"h":800,"pxmm":36.59,"z":[495.2,184.1,512.3],"p":{"lidl":0,"tt":0.41,"size":4.5}},
+{"id":"hordeolum_3","f":"img/bf/hordeolum_3.febc3ad5.jpg","t":"hordeolum","s":"b04","eye":"L","w":1137,"h":758,"pxmm":26.67,"z":[599.6,269.3,373.3],"p":{"lidl":0,"tt":0.58,"size":5.2}},
+{"id":"chalazion_0","f":"img/bf/chalazion_0.0505dbba.jpg","t":"chalazion","s":"b05","eye":"R","w":620,"h":413,"pxmm":12.17,"z":[253.3,333.0,170.3],"p":{"lidl":1,"tt":0.37,"size":4.2,"dist":2.5,"rot":0.22228700864057294}},
+{"id":"chalazion_1","f":"img/bf/chalazion_1.fb37c7ac.jpg","t":"chalazion","s":"b10","eye":"R","w":1200,"h":800,"pxmm":33.41,"z":[648.9,661.6,515.8],"p":{"lidl":1,"tt":0.55,"size":5.9,"dist":2.2,"rot":0.2905888830477099}},
+{"id":"chalazion_2","f":"img/bf/chalazion_2.e4968148.jpg","t":"chalazion","s":"b04","eye":"L","w":1137,"h":758,"pxmm":26.67,"z":[441.1,177.0,373.3],"p":{"lidl":0,"tt":0.38,"size":4.4,"dist":3.2,"rot":0.3544713659748465}},
+{"id":"chalazion_3","f":"img/bf/chalazion_3.d4391d8d.jpg","t":"chalazion","s":"b07","eye":"R","w":1200,"h":800,"pxmm":36.59,"z":[405.6,676.5,512.3],"p":{"lidl":1,"tt":0.33,"size":3.9,"dist":1.8,"rot":0.39752450662700367}},
+{"id":"stippung_0","f":"img/bf/stippung_0.39b9f910.jpg","t":"stippung","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[529.0,503.4,487.5],"p":{"grad":1,"muster":0}},
+{"id":"stippung_1","f":"img/bf/stippung_1.ec244990.jpg","t":"stippung","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[510.2,339.8,442.1],"p":{"grad":2,"muster":1}},
+{"id":"stippung_2","f":"img/bf/stippung_2.f8e0b939.jpg","t":"stippung","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[788.3,364.2,522.5],"p":{"grad":3,"muster":2}},
+{"id":"stippung_3","f":"img/bf/stippung_3.53e11244.jpg","t":"stippung","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[606.5,538.1,521.1],"p":{"grad":4,"muster":0}},
+{"id":"stippung_4","f":"img/bf/stippung_4.005b694d.jpg","t":"stippung","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[704.5,374.7,487.5],"p":{"grad":1,"muster":2}},
+{"id":"stippung_5","f":"img/bf/stippung_5.71fc5be2.jpg","t":"stippung","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[510.2,456.5,442.1],"p":{"grad":2,"muster":0}},
+{"id":"stippung_6","f":"img/bf/stippung_6.1704b8c0.jpg","t":"stippung","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[600.2,364.2,522.5],"p":{"grad":3,"muster":1}},
+{"id":"stippung_7","f":"img/bf/stippung_7.9d82c4a0.jpg","t":"stippung","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[418.9,400.5,521.1],"p":{"grad":4,"muster":2}},
+{"id":"xanth_0","f":"img/bf/xanth_0.4181d290.jpg","t":"xanth","s":"b05","eye":"R","w":620,"h":413,"pxmm":12.17,"z":[475.9,163.0,237.4],"p":{"lidl":0,"both":1,"size":8.1}},
+{"id":"xanth_1","f":"img/bf/xanth_1.a423e410.jpg","t":"xanth","s":"b10","eye":"R","w":1200,"h":800,"pxmm":33.41,"z":[973.0,279.6,534.6],"p":{"lidl":0,"both":1,"size":5.1}},
+{"id":"xanth_2","f":"img/bf/xanth_2.23e68715.jpg","t":"xanth","s":"b04","eye":"L","w":1137,"h":758,"pxmm":26.67,"z":[250.6,572.8,560.0],"p":{"lidl":1,"both":1,"size":8.8}},
+{"id":"xanth_3","f":"img/bf/xanth_3.67420421.jpg","t":"xanth","s":"b09","eye":"L","w":1200,"h":799,"pxmm":33.16,"z":[171.4,210.7,552.5],"p":{"lidl":0,"both":0,"size":6.9}},
+{"id":"naevus_iris_0","f":"img/bf/naevus_iris_0.3c150a07.jpg","t":"naevus_iris","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[383.8,364.2,133.0],"p":{"hour":9,"size":1.8,"gr":0,"form":0,"rand":0,"farbe":0,"hoehe":0,"bes":[],"w":[],"eins":0,"vorg":0}},
+{"id":"naevus_iris_1","f":"img/bf/naevus_iris_1.43ca3558.jpg","t":"naevus_iris","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[382.3,374.7,166.5],"p":{"hour":9,"size":2.4,"gr":0,"form":0,"rand":0,"farbe":0,"hoehe":0,"bes":[],"w":[],"eins":0,"vorg":0}},
+{"id":"naevus_iris_2","f":"img/bf/naevus_iris_2.98e1cc1d.jpg","t":"naevus_iris","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[351.3,431.6,102.3],"p":{"hour":8,"size":1.6,"gr":0,"form":1,"rand":0,"farbe":0,"hoehe":0,"bes":[],"w":[],"eins":0,"vorg":0}},
+{"id":"naevus_iris_3","f":"img/bf/naevus_iris_3.032cee52.jpg","t":"naevus_iris","s":"b04","eye":"L","w":768,"h":512,"pxmm":26.67,"z":[475.5,308.8,109.5],"p":{"hour":4,"size":2.3,"gr":0,"form":0,"rand":0,"farbe":1,"hoehe":0,"bes":[],"w":[],"eins":0,"vorg":0}},
+{"id":"naevus_iris_4","f":"img/bf/naevus_iris_4.092a292a.jpg","t":"naevus_iris","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[701.9,540.3,134.4],"p":{"hour":5,"size":1.8,"gr":0,"form":1,"rand":0,"farbe":1,"hoehe":0,"bes":[],"w":[],"eins":0,"vorg":0}},
+{"id":"naevus_bh_0","f":"img/bf/naevus_bh_0.b76fe47d.jpg","t":"naevus_bh","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[857.3,374.7,311.0],"p":{"hour":3,"size":4.4,"gr":1,"form":0,"rand":0,"farbe":1,"hoehe":0,"bes":[0],"w":[],"eins":0,"vorg":0,"abst":0,"limb":0.2}},
+{"id":"naevus_bh_1","f":"img/bf/naevus_bh_1.beed36ab.jpg","t":"naevus_bh","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[281.7,471.8,138.6],"p":{"hour":8,"size":2.2,"gr":0,"form":1,"rand":0,"farbe":0,"hoehe":0,"bes":[0],"w":[],"eins":0,"vorg":0,"abst":0,"limb":0.4}},
+{"id":"naevus_bh_2","f":"img/bf/naevus_bh_2.0e4a4304.jpg","t":"naevus_bh","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[926.1,364.2,240.8],"p":{"hour":3,"size":3.2,"gr":1,"form":1,"rand":0,"farbe":0,"hoehe":0,"bes":[0],"w":[],"eins":0,"vorg":0,"abst":0,"limb":0.2}},
+{"id":"naevus_bh_3","f":"img/bf/naevus_bh_3.97ef4b43.jpg","t":"naevus_bh","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[328.3,561.1,200.9],"p":{"hour":8,"size":2.7,"gr":0,"form":0,"rand":0,"farbe":0,"hoehe":0,"bes":[],"w":[],"eins":0,"vorg":0,"abst":0,"limb":0.4}},
+{"id":"naevus_bh_4","f":"img/bf/naevus_bh_4.5dc86672.jpg","t":"naevus_bh","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[738.6,472.5,120.1],"p":{"hour":4,"size":1.9,"gr":0,"form":0,"rand":0,"farbe":0,"hoehe":0,"bes":[0],"w":[],"eins":0,"vorg":0,"abst":0,"limb":0.4}},
+{"id":"melanom_bh_0","f":"img/bf/melanom_bh_0.3decd589.jpg","t":"melanom_bh","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[200.8,339.8,376.3],"p":{"hour":9,"size":5.9,"gr":2,"form":1,"rand":0,"farbe":0,"hoehe":1,"bes":[1],"w":["feed","hoehe"],"eins":1,"vorg":1,"abst":0,"limb":0.2}},
+{"id":"melanom_bh_1","f":"img/bf/melanom_bh_1.bad4cdd6.jpg","t":"melanom_bh","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[885.9,374.7,461.7],"p":{"hour":3,"size":6.6,"gr":2,"form":2,"rand":1,"farbe":0,"hoehe":1,"bes":[1],"w":["feed","form","rand","hoehe"],"eins":1,"vorg":1,"abst":0,"limb":0.4}},
+{"id":"melanom_bh_3","f":"img/bf/melanom_bh_3.c1275e86.jpg","t":"melanom_bh","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[232.7,400.5,452.5],"p":{"hour":9,"size":6.0,"gr":2,"form":1,"rand":1,"farbe":2,"hoehe":0,"bes":[1],"w":["feed","rand","farbe"],"eins":1,"vorg":1,"abst":0,"limb":0.4}},
+{"id":"zyste_0","f":"img/bf/zyste_0.14d0a899.jpg","t":"zyste","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[828.7,374.7,240.2],"p":{"hour":3,"abst":0,"limb":0.3,"size":2.8,"gr":0,"form":0}},
+{"id":"zyste_1","f":"img/bf/zyste_1.51f1ed48.jpg","t":"zyste","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[115.7,339.8,273.3],"p":{"hour":9,"abst":1,"limb":3.4,"size":3.5,"gr":1,"form":1}},
+{"id":"zyste_2","f":"img/bf/zyste_2.fbf0e79c.jpg","t":"zyste","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[964.1,364.2,432.1],"p":{"hour":3,"abst":0,"limb":0.4,"size":4.7,"gr":1,"form":0}},
+{"id":"zyste_3","f":"img/bf/zyste_3.7bb5f860.jpg","t":"zyste","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[813.0,341.7,322.4],"p":{"hour":3,"abst":0,"limb":0.4,"size":4.1,"gr":1,"form":1}},
+{"id":"pterygium_0","f":"img/bf/pterygium_0.7ac8fd11.jpg","t":"pterygium","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[763.0,374.7,585.0],"p":{"hour":3,"ext":2.8,"aus":1,"hhb":1,"stocker":0}},
+{"id":"pterygium_1","f":"img/bf/pterygium_1.de764b74.jpg","t":"pterygium","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[722.4,339.8,530.5],"p":{"hour":3,"ext":1.8,"aus":0,"hhb":1,"stocker":0}},
+{"id":"pterygium_2","f":"img/bf/pterygium_2.833c4f1c.jpg","t":"pterygium","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[851.0,364.2,627.0],"p":{"hour":3,"ext":1.4,"aus":0,"hhb":1,"stocker":1}},
+{"id":"pterygium_3","f":"img/bf/pterygium_3.31020f3e.jpg","t":"pterygium","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[856.6,400.5,625.3],"p":{"hour":3,"ext":4.4,"aus":2,"hhb":1,"stocker":0}},
+{"id":"pterygium_4","f":"img/bf/pterygium_4.8d0edb96.jpg","t":"pterygium","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[725.0,341.7,532.5],"p":{"hour":3,"ext":1.7,"aus":0,"hhb":1,"stocker":0}},
+{"id":"narbe_0","f":"img/bf/narbe_0.29901d51.jpg","t":"narbe","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[557.6,485.1,350.2],"p":{"hour":7,"size":2.8,"grh":1,"rand":0}},
+{"id":"narbe_1","f":"img/bf/narbe_1.3f7bb75b.jpg","t":"narbe","s":"b10","eye":"R","w":1022,"h":681,"pxmm":35.5,"z":[460.5,430.8,241.0],"p":{"hour":7,"size":2.3,"grh":1,"rand":0}},
+{"id":"narbe_2","f":"img/bf/narbe_2.fba81aaa.jpg","t":"narbe","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[510.2,445.3,358.7],"p":{"hour":6,"size":3.4,"grh":2,"rand":0}},
+{"id":"narbe_3","f":"img/bf/narbe_3.215ad758.jpg","t":"narbe","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[483.9,296.6,326.3],"p":{"hour":11,"size":2.8,"grh":1,"rand":1}},
+{"id":"melanom_iris_0","f":"img/bf/melanom_iris_0.02896535.jpg","t":"melanom_iris","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[672.7,489.8,357.9],"p":{"hour":5,"size":4.8,"gr":1,"form":2,"rand":1,"farbe":0,"hoehe":0,"bes":[0,3],"w":["gef","rand","aus","gr"],"eins":1,"vorg":1}},
+{"id":"melanom_iris_1","f":"img/bf/melanom_iris_1.e06d111f.jpg","t":"melanom_iris","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[642.5,309.2,365.0],"p":{"hour":2,"size":5.2,"gr":2,"form":1,"rand":0,"farbe":0,"hoehe":0,"bes":[0,2],"w":["gef","gr","ect"],"eins":1,"vorg":1}},
+{"id":"melanom_iris_2","f":"img/bf/melanom_iris_2.37eb1a96.jpg","t":"melanom_iris","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[572.5,447.6,176.1],"p":{"hour":5,"size":2.8,"gr":0,"form":1,"rand":0,"farbe":0,"hoehe":1,"bes":[0],"w":["gef","hoehe"],"eins":1,"vorg":1}},
+{"id":"melanom_iris_3","f":"img/bf/melanom_iris_3.ddbc499b.jpg","t":"melanom_iris","s":"b04","eye":"L","w":768,"h":512,"pxmm":26.67,"z":[453.4,256.0,128.2],"p":{"hour":3,"size":2.7,"gr":0,"form":0,"rand":0,"farbe":0,"hoehe":1,"bes":[0,2],"w":["gef","ect","hoehe"],"eins":1,"vorg":1}},
+{"id":"melanom_iris_4","f":"img/bf/melanom_iris_4.7c5d58b7.jpg","t":"melanom_iris","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[375.1,374.7,337.0],"p":{"hour":9,"size":4.8,"gr":1,"form":1,"rand":0,"farbe":2,"hoehe":1,"bes":[0],"w":["gef","farbe","hoehe","gr"],"eins":1,"vorg":1}},
+{"id":"neovask_0","f":"img/bf/neovask_0.5acff1aa.jpg","t":"neovask","s":"b07","eye":"R","w":1123,"h":748,"pxmm":39.0,"z":[695.5,278.6,429.0],"p":{"hour":2,"depth":3.1,"tief":2}},
+{"id":"neovask_1","f":"img/bf/neovask_1.618ca264.jpg","t":"neovask","s":"b09","eye":"L","w":1018,"h":679,"pxmm":35.37,"z":[329.4,339.8,389.0],"p":{"hour":9,"depth":2.5,"tief":2}},
+{"id":"neovask_2","f":"img/bf/neovask_2.3cf313a2.jpg","t":"neovask","s":"b11","eye":"R","w":1200,"h":800,"pxmm":41.8,"z":[777.9,261.6,459.8],"p":{"hour":2,"depth":3.1,"tief":2}},
+{"id":"neovask_3","f":"img/bf/neovask_3.a155768b.jpg","t":"neovask","s":"b02","eye":"L","w":1200,"h":800,"pxmm":41.69,"z":[822.2,400.5,458.6],"p":{"hour":3,"depth":2.4,"tief":2}}
+];
+
 /* ==================================================================
    Meister-Lernapp: App-Rahmen, Lernen, Karteikarten
    (Tests = core.js, Fragen = bank.js, Lernbegleiter = lernen.js)
@@ -2018,6 +2125,7 @@ function bfBin(c){
 }
 /* Zeichnung, optional als Lupen-Ausschnitt um den Befund */
 function bfDraw(c, zoom){
+  if(c.photo) return bfPhotoSvg(c, zoom);
   const T = c.t && BF_T[c.t], svg = T && !T.pig ? T.draw(c) : c.loc === "iri" ? bfIris(c) : bfBin(c);
   if(!zoom) return svg;
   const R = c.size * c.mm / 2, g = BF_G[c.loc], a = Math.atan2(c.y - g.cy, c.x - g.cx);
@@ -2416,6 +2524,46 @@ function bfCase(seed, forced){
   const o = [t, ...T.sim]; for(let i = o.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } c.bopt = o;
   return c;
 }
+/* ------------------ Fotofälle: freie Fotos mit eingefügtem Befund (Daten in bfphotos.js) ------------------ */
+const BF_LIC = { "CC0": ["CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.de"], "CC BY-SA 3.0": ["CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/deed.de"], "FAL": ["Lizenz Freie Kunst 1.3", "https://artlibre.org/licence/lal/de1-3/"] };
+const bfLic = l=>BF_LIC[l] || [l, ""];
+/* Fall aus einem Foto: Anamnese und Auswahl wie gewohnt, Lösungswerte aus dem Foto */
+function bfPhotoCase(ph, seed){
+  const p = ph.p, T = BF_T[ph.t], f = { t: ph.t, eye: ph.eye };
+  if(p.grad != null) f.grad = p.grad; if(p.muster != null) f.muster = p.muster; if(T.pig) f.w = p.w.slice();
+  const c = bfCase(seed, f);
+  for(const k in p) if(!["rot", "gap", "dots"].includes(k)) c[k] = Array.isArray(p[k]) ? p[k].slice() : p[k];
+  if(p.dots) c.dots = p.dots.map(()=>[0, 0, 0]);
+  if(c.hour != null) c.lage = c.hour % 12;
+  if(T.pig) c.vorg = c.eins;
+  c.photo = ph; return c;
+}
+/* Bildmodus fürs Training: gemischt, nur Fotos, nur Zeichnungen */
+const BF_MODES = [["mix", "Fotos und Zeichnungen"], ["foto", "Nur Fotos"], ["zeich", "Nur Zeichnungen"]];
+let bfMode = (()=>{ try{ const m = localStorage.getItem("ml-bfmode"); return BF_MODES.some(x=>x[0] === m) ? m : "mix"; }catch(e){ return "mix"; } })();
+let bfRecent = [];
+/* Foto für einen Befund wählen, zuletzt gezeigte möglichst nicht wiederholen */
+function bfPhotoPick(t){
+  const all = BF_PH.filter(p=>p.t === t); if(!all.length) return null;
+  const fresh = all.filter(p=>!bfRecent.includes(p.id)), pool = fresh.length ? fresh : all, ph = pool[Math.floor(Math.random() * pool.length)];
+  bfRecent = [ph.id, ...bfRecent.filter(x=>x !== ph.id)].slice(0, 30); return ph;
+}
+/* Foto als SVG mit 2-mm-Maßstab und Seitenangabe; Lupe = Ausschnitt um den Befund */
+function bfPhotoSvg(c, zoom){
+  const P = c.photo; let x = 0, y = 0, w = P.w, h = P.h;
+  if(zoom){ w = Math.min(P.w, P.h * 1.5, Math.max(P.z[2], P.pxmm * 4)); h = w * 2 / 3; x = Math.max(0, Math.min(P.w - w, P.z[0] - w / 2)); y = Math.max(0, Math.min(P.h - h, P.z[1] - h / 2)); }
+  const k = w / 360, bx = x + w - 12 * k, by = y + h - 10 * k, L = 2 * P.pxmm;
+  const lab = `fill="#fff" stroke="rgba(0,0,0,.65)" stroke-width="${bfF(2.4 * k)}" paint-order="stroke" font-family="sans-serif"`;
+  return `<svg viewBox="${bfF(x)} ${bfF(y)} ${bfF(w)} ${bfF(h)}" role="img" aria-label="Foto ${c.eye === "R" ? "rechtes" : "linkes"} Auge"><image href="${P.f}" x="0" y="0" width="${P.w}" height="${P.h}"/>
+    <g class="bfscale"><line x1="${bfF(bx - L)}" y1="${bfF(by)}" x2="${bfF(bx)}" y2="${bfF(by)}" stroke="rgba(0,0,0,.6)" stroke-width="${bfF(4.4 * k)}"/><line x1="${bfF(bx - L)}" y1="${bfF(by)}" x2="${bfF(bx)}" y2="${bfF(by)}" stroke="#fff" stroke-width="${bfF(2 * k)}"/>
+    <text x="${bfF(bx - L / 2)}" y="${bfF(by - 6 * k)}" text-anchor="middle" font-size="${bfF(10 * k)}" ${lab}>2 mm</text><text x="${bfF(x + 8 * k)}" y="${bfF(y + h - 8 * k)}" font-size="${bfF(12 * k)}" font-weight="700" ${lab}>${c.eye}</text></g></svg>`;
+}
+/* Bildnachweis unter einem Foto */
+function bfCredit(c){
+  if(!c || !c.photo) return "";
+  const S = BF_PH_SRC[c.photo.s], [ln, lu] = bfLic(S.l);
+  return `<p class="bfcred">Foto: <a href="${esc(S.u)}" target="_blank" rel="noopener">${esc(S.a)}, Wikimedia Commons</a>, ${lu ? `<a href="${lu}" target="_blank" rel="noopener">${esc(ln)}</a>` : esc(ln)}. Befund nachträglich eingefügt${S.l === "CC0" ? "" : `; das bearbeitete Bild steht ebenfalls unter ${esc(ln)}`}.</p>`;
+}
 const bfName = c=>BF_T[c.t].name;
 const bfDocAny = c=>BF_T[c.t].pig ? bfDoc(c) : BF_T[c.t].doc(c);
 const bfVorgAny = c=>BF_T[c.t].pig ? bfAdvice(c) : BF_T[c.t].vorgT(c);
@@ -2474,8 +2622,12 @@ const BF_ATLAS = [["naevus_iris", 21, { eye: "R", w: [] }], ["melanom_iris", 22,
   ["bleph", 50, { eye: "R", grad: 3 }], ["hordeolum", 51, { eye: "R" }], ["chalazion", 52, { eye: "L" }], ["xanth", 53, { eye: "R" }]];
 const BF_ATLAS_G = [["lid", "Lider"], ["bin", "Bindehaut"], ["hh", "Hornhaut"], ["iri", "Iris"]];
 const BF_SCALE = [["rotung", 40, {}], ["limbal", 41, {}], ["stippung", 46, { muster: 0 }], ["bleph", 50, {}]];
-function bfAtlasCase(t, seed, f){ return bfCase(seed, Object.assign({ t }, f)); }
-const bfFig = (c, zoom, cap)=>`<figure>${bfDraw(c, zoom)}<figcaption>${cap}</figcaption></figure>`;
+/* Atlas-Beispiel: Foto, wenn vorhanden (bei Grading mit passendem Grad), sonst Zeichnung */
+function bfAtlasCase(t, seed, f){
+  const ph = BF_PH.filter(p=>p.t === t && (f.grad == null || p.p.grad === f.grad));
+  return ph.length ? bfPhotoCase(ph[0], seed) : bfCase(seed, Object.assign({ t }, f));
+}
+const bfFig = (c, zoom, cap)=>`<figure>${bfDraw(c, zoom)}<figcaption>${cap}</figcaption>${bfCredit(c)}</figure>`;
 function bfAtlasHtml(loc){
   return BF_ATLAS.filter(([t])=>BF_T[t].loc === loc).map(([t, seed, f])=>{ const c = bfAtlasCase(t, seed, f), T = BF_T[t];
     return bfFig(c, !!T.atlasZoom, `<b>${esc(T.name)}</b><br>${esc(T.merk)}<br><b>Vorgehen:</b> ${esc(bfVorgAny(c))}<br><span class="bfdoc"><b>Doku:</b> ${esc(bfDocAny(c))}</span>`); }).join("");
@@ -2485,14 +2637,16 @@ function bfScaleHtml(t, seed, f){
 }
 function bfHome(){
   currentView = "befunde"; setTab("lernen");
-  const pig = (t, seed, w)=>bfAtlasCase(t, seed, { eye: "R", w });
+  const pig = (t, seed, w)=>bfCase(seed, { t, eye: "R", w });
   const blood = [["iri", pig("naevus_iris", 21, []), pig("melanom_iris", 22, ["gef", "gr", "hoehe", "pup", "ect"])], ["bin", pig("naevus_bh", 31, []), pig("melanom_bh", 32, ["feed", "hoehe", "farbe"])]];
   const lv = [[1, "Erkennen und dokumentieren", "Erst den Befund aus vier wählen, dann Lage, Größe, Grad, Merkmale und Vorgehen", "mittel"], [2, "Freitext wie in der Praxis", "Nur ein Textfeld: benennen, beschreiben, Vorgehen. Die App wertet automatisch aus", "schwer"]];
   const n = BF_ATLAS_G.map(([l])=>BF_ATLAS.filter(([t])=>BF_T[t].loc === l).length);
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Zurück</button></div>
     <div class="qtitle">Vorderer Augenabschnitt · Befunde</div><h1>Befunde erkennen und dokumentieren</h1>
-    <p class="lead">${BF_KEYS.length} typische Befunde an Lidern, Bindehaut, Hornhaut und Iris, vom Nävus über Pinguecula und Pterygium bis zu Hornhautstippung und Gerstenkorn. Rötung, Stippung und Lidrandentzündung bewertest du mit Graden von 0 bis 4. Die Bilder sind gezeichnet. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
+    <p class="lead">${BF_KEYS.length} typische Befunde an Lidern, Bindehaut, Hornhaut und Iris, vom Nävus über Pinguecula und Pterygium bis zu Hornhautstippung und Gerstenkorn. Rötung, Stippung und Lidrandentzündung bewertest du mit Graden von 0 bis 4. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
+    <p class="small">Bilder: ${BF_PH.length} Fotos gesunder Augen aus Wikimedia Commons, in die die Befunde nachträglich eingefügt wurden (keine Patientenfotos), dazu gezeichnete Fälle. Größe und Lage stimmen mit dem Maßstab im Bild.</p>
     <h2>Training</h2>
+    <div class="chipsel bfmode" role="group" aria-label="Bilder im Training">${BF_MODES.map(([k, t])=>`<button data-m="${k}" aria-pressed="${bfMode === k}">${esc(t)}</button>`).join("")}</div>
     ${lv.map(([k, a, b, c])=>`<button class="item tentry bflv" data-lv="${k}"><span class="t"><span class="name">Stufe ${k}: ${esc(a)}</span><span class="meta">${esc(b)}</span></span><span class="badge b-open">${esc(c)}</span></button>`).join("")}
     <div class="tipbox"><b>Doku-Schema</b><ol style="margin:6px 0 0;padding-left:20px">
       <li>Auge: R oder L</li><li>Befund benennen (vorsichtig: „Verdacht auf …“)</li><li>Ort und Lage: Lid, Bindehaut, Hornhaut oder Iris, Uhrzeit, bei der Bindehaut auch Abstand zum Limbus</li>
@@ -2510,19 +2664,25 @@ function bfHome(){
       <ul class="small"><li>Iris: Lage unten (ca. 4 bis 9 Uhr) erhöht das Risiko; Blut in der Vorderkammer ist ein Warnzeichen.</li><li>Bindehaut: ungewöhnliche Lage (Fornix, Lidinnenseite, Karunkel), Wachstum und neue flächige Pigmentierung im Erwachsenenalter sind Warnzeichen.</li></ul>
       <div class="tipbox"><b>Gefäße gut sehen und dokumentieren</b><ul style="margin:6px 0 0;padding-left:20px">
         <li>Grünfilter (rotfrei): Gefäße erscheinen dunkel und kontrastreich</li><li>Mittlere bis hohe Vergrößerung, diffus und fokal beleuchten</li>
-        <li>Notieren: Anzahl, Verlauf (woher, wohin), Kaliber im Vergleich zu den Nachbargefäßen, endet im Herd ja oder nein</li><li>Foto mit und ohne Grünfilter</li></ul></div></section>`;
+        <li>Notieren: Anzahl, Verlauf (woher, wohin), Kaliber im Vergleich zu den Nachbargefäßen, endet im Herd ja oder nein</li><li>Foto mit und ohne Grünfilter</li></ul></div></section>
+    <section class="bfsec"><details class="bfdet"><summary>Bildnachweis</summary><p class="small">Grundfotos aus Wikimedia Commons. Die Befunde wurden für diese Übung nachträglich eingefügt; die bearbeiteten Bilder stehen unter derselben Lizenz wie das jeweilige Grundfoto.</p>
+      <ul class="small">${Object.values(BF_PH_SRC).map(S=>{ const [ln, lu] = bfLic(S.l); return `<li><a href="${esc(S.u)}" target="_blank" rel="noopener">${esc(S.f)}</a> von ${esc(S.a)}, ${lu ? `<a href="${lu}" target="_blank" rel="noopener">${esc(ln)}</a>` : esc(ln)}</li>`; }).join("")}</ul></details></section>`;
   $("#back").onclick = ()=>(bfBack || (()=>fachView("Biomedizin")))();
-  app.querySelectorAll(".bfdet").forEach(d=>d.addEventListener("toggle", ()=>{ const box = d.querySelector(".bfpair"); if(!d.open || box.childElementCount) return;
+  app.querySelectorAll(".bfdet").forEach(d=>d.addEventListener("toggle", ()=>{ const box = d.querySelector(".bfpair"); if(!box || !d.open || box.childElementCount) return;
     if(d.dataset.atlas) box.innerHTML = bfAtlasHtml(d.dataset.atlas); else { const s = BF_SCALE.find(x=>x[0] === d.dataset.scale); box.innerHTML = bfScaleHtml(...s); } }));
   app.querySelectorAll(".bflv").forEach(b=>b.onclick = ()=>{ bfLevel = +b.dataset.lv; bfStat = { n: 0, ok: 0 }; bfLast = null; bfTrain(); });
+  app.querySelectorAll(".bfmode button").forEach(b=>b.onclick = ()=>{ bfMode = b.dataset.m; try{ localStorage.setItem("ml-bfmode", bfMode); }catch(e){}
+    app.querySelectorAll(".bfmode button").forEach(x=>x.setAttribute("aria-pressed", String(x === b))); });
   window.scrollTo(0,0);
 }
 let bfLast = null;
 /* neuer Fall, möglichst nicht derselbe Befund wie zuletzt */
 function bfNew(seed){
   if(seed) return bfCase(seed);
-  for(let k = 0; k < 6; k++){ const c = bfCase(Math.floor(Math.random() * 1e9)); if(c.t !== bfLast) return c; }
-  return bfCase(Math.floor(Math.random() * 1e9));
+  let c;
+  for(let k = 0; k < 6; k++){ c = bfCase(Math.floor(Math.random() * 1e9)); if(c.t !== bfLast) break; }
+  const ph = bfMode !== "zeich" && (bfMode === "foto" || Math.random() < .7) ? bfPhotoPick(c.t) : null;
+  return ph ? bfPhotoCase(ph, c.seed) : c;
 }
 const bfCountTxt = ()=>bfStat.n ? `${bfStat.ok} von ${bfStat.n} Befunden ${bfLevel === 1 ? "fehlerfrei" : "richtig"}` : "Training";
 function bfHead(c){
@@ -2555,7 +2715,7 @@ function bfMark(c, f){
 function bfTrain(seed){
   currentView = "bftrain"; setTab("lernen");
   const c = bfCur = bfNew(seed); bfLast = c.t; c.pick = {}; c.okAll = null;
-  const img = `<div class="bfbig">${bfDraw(c)}</div><details class="bfzoom"><summary>Lupe: Ausschnitt vergrößern</summary>${bfDraw(c, true)}</details>`;
+  const img = `<div class="bfbig">${bfDraw(c)}${bfCredit(c)}</div><details class="bfzoom"><summary>Lupe: Ausschnitt vergrößern</summary>${bfDraw(c, true)}</details>`;
   if(bfLevel === 2){
     app.innerHTML = `${bfHead(c)}<p class="q">Was siehst du? Benenne den Befund, beschreibe ihn und sag, was du tust.</p>${bfAnam(c)}${img}
       <textarea id="bftxt" class="otxt" placeholder="z. B. Befund, Lage, Größe in mm oder Grad, Merkmale, Vorgehen" aria-label="Deine Befundbeschreibung"></textarea>

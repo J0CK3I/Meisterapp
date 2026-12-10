@@ -1300,6 +1300,7 @@ function bfBin(c){
 }
 /* Zeichnung, optional als Lupen-Ausschnitt um den Befund */
 function bfDraw(c, zoom){
+  if(c.photo) return bfPhotoSvg(c, zoom);
   const T = c.t && BF_T[c.t], svg = T && !T.pig ? T.draw(c) : c.loc === "iri" ? bfIris(c) : bfBin(c);
   if(!zoom) return svg;
   const R = c.size * c.mm / 2, g = BF_G[c.loc], a = Math.atan2(c.y - g.cy, c.x - g.cx);
@@ -1698,6 +1699,46 @@ function bfCase(seed, forced){
   const o = [t, ...T.sim]; for(let i = o.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } c.bopt = o;
   return c;
 }
+/* ------------------ Fotofälle: freie Fotos mit eingefügtem Befund (Daten in bfphotos.js) ------------------ */
+const BF_LIC = { "CC0": ["CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.de"], "CC BY-SA 3.0": ["CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/deed.de"], "FAL": ["Lizenz Freie Kunst 1.3", "https://artlibre.org/licence/lal/de1-3/"] };
+const bfLic = l=>BF_LIC[l] || [l, ""];
+/* Fall aus einem Foto: Anamnese und Auswahl wie gewohnt, Lösungswerte aus dem Foto */
+function bfPhotoCase(ph, seed){
+  const p = ph.p, T = BF_T[ph.t], f = { t: ph.t, eye: ph.eye };
+  if(p.grad != null) f.grad = p.grad; if(p.muster != null) f.muster = p.muster; if(T.pig) f.w = p.w.slice();
+  const c = bfCase(seed, f);
+  for(const k in p) if(!["rot", "gap", "dots"].includes(k)) c[k] = Array.isArray(p[k]) ? p[k].slice() : p[k];
+  if(p.dots) c.dots = p.dots.map(()=>[0, 0, 0]);
+  if(c.hour != null) c.lage = c.hour % 12;
+  if(T.pig) c.vorg = c.eins;
+  c.photo = ph; return c;
+}
+/* Bildmodus fürs Training: gemischt, nur Fotos, nur Zeichnungen */
+const BF_MODES = [["mix", "Fotos und Zeichnungen"], ["foto", "Nur Fotos"], ["zeich", "Nur Zeichnungen"]];
+let bfMode = (()=>{ try{ const m = localStorage.getItem("ml-bfmode"); return BF_MODES.some(x=>x[0] === m) ? m : "mix"; }catch(e){ return "mix"; } })();
+let bfRecent = [];
+/* Foto für einen Befund wählen, zuletzt gezeigte möglichst nicht wiederholen */
+function bfPhotoPick(t){
+  const all = BF_PH.filter(p=>p.t === t); if(!all.length) return null;
+  const fresh = all.filter(p=>!bfRecent.includes(p.id)), pool = fresh.length ? fresh : all, ph = pool[Math.floor(Math.random() * pool.length)];
+  bfRecent = [ph.id, ...bfRecent.filter(x=>x !== ph.id)].slice(0, 30); return ph;
+}
+/* Foto als SVG mit 2-mm-Maßstab und Seitenangabe; Lupe = Ausschnitt um den Befund */
+function bfPhotoSvg(c, zoom){
+  const P = c.photo; let x = 0, y = 0, w = P.w, h = P.h;
+  if(zoom){ w = Math.min(P.w, P.h * 1.5, Math.max(P.z[2], P.pxmm * 4)); h = w * 2 / 3; x = Math.max(0, Math.min(P.w - w, P.z[0] - w / 2)); y = Math.max(0, Math.min(P.h - h, P.z[1] - h / 2)); }
+  const k = w / 360, bx = x + w - 12 * k, by = y + h - 10 * k, L = 2 * P.pxmm;
+  const lab = `fill="#fff" stroke="rgba(0,0,0,.65)" stroke-width="${bfF(2.4 * k)}" paint-order="stroke" font-family="sans-serif"`;
+  return `<svg viewBox="${bfF(x)} ${bfF(y)} ${bfF(w)} ${bfF(h)}" role="img" aria-label="Foto ${c.eye === "R" ? "rechtes" : "linkes"} Auge"><image href="${P.f}" x="0" y="0" width="${P.w}" height="${P.h}"/>
+    <g class="bfscale"><line x1="${bfF(bx - L)}" y1="${bfF(by)}" x2="${bfF(bx)}" y2="${bfF(by)}" stroke="rgba(0,0,0,.6)" stroke-width="${bfF(4.4 * k)}"/><line x1="${bfF(bx - L)}" y1="${bfF(by)}" x2="${bfF(bx)}" y2="${bfF(by)}" stroke="#fff" stroke-width="${bfF(2 * k)}"/>
+    <text x="${bfF(bx - L / 2)}" y="${bfF(by - 6 * k)}" text-anchor="middle" font-size="${bfF(10 * k)}" ${lab}>2 mm</text><text x="${bfF(x + 8 * k)}" y="${bfF(y + h - 8 * k)}" font-size="${bfF(12 * k)}" font-weight="700" ${lab}>${c.eye}</text></g></svg>`;
+}
+/* Bildnachweis unter einem Foto */
+function bfCredit(c){
+  if(!c || !c.photo) return "";
+  const S = BF_PH_SRC[c.photo.s], [ln, lu] = bfLic(S.l);
+  return `<p class="bfcred">Foto: <a href="${esc(S.u)}" target="_blank" rel="noopener">${esc(S.a)}, Wikimedia Commons</a>, ${lu ? `<a href="${lu}" target="_blank" rel="noopener">${esc(ln)}</a>` : esc(ln)}. Befund nachträglich eingefügt${S.l === "CC0" ? "" : `; das bearbeitete Bild steht ebenfalls unter ${esc(ln)}`}.</p>`;
+}
 const bfName = c=>BF_T[c.t].name;
 const bfDocAny = c=>BF_T[c.t].pig ? bfDoc(c) : BF_T[c.t].doc(c);
 const bfVorgAny = c=>BF_T[c.t].pig ? bfAdvice(c) : BF_T[c.t].vorgT(c);
@@ -1756,8 +1797,12 @@ const BF_ATLAS = [["naevus_iris", 21, { eye: "R", w: [] }], ["melanom_iris", 22,
   ["bleph", 50, { eye: "R", grad: 3 }], ["hordeolum", 51, { eye: "R" }], ["chalazion", 52, { eye: "L" }], ["xanth", 53, { eye: "R" }]];
 const BF_ATLAS_G = [["lid", "Lider"], ["bin", "Bindehaut"], ["hh", "Hornhaut"], ["iri", "Iris"]];
 const BF_SCALE = [["rotung", 40, {}], ["limbal", 41, {}], ["stippung", 46, { muster: 0 }], ["bleph", 50, {}]];
-function bfAtlasCase(t, seed, f){ return bfCase(seed, Object.assign({ t }, f)); }
-const bfFig = (c, zoom, cap)=>`<figure>${bfDraw(c, zoom)}<figcaption>${cap}</figcaption></figure>`;
+/* Atlas-Beispiel: Foto, wenn vorhanden (bei Grading mit passendem Grad), sonst Zeichnung */
+function bfAtlasCase(t, seed, f){
+  const ph = BF_PH.filter(p=>p.t === t && (f.grad == null || p.p.grad === f.grad));
+  return ph.length ? bfPhotoCase(ph[0], seed) : bfCase(seed, Object.assign({ t }, f));
+}
+const bfFig = (c, zoom, cap)=>`<figure>${bfDraw(c, zoom)}<figcaption>${cap}</figcaption>${bfCredit(c)}</figure>`;
 function bfAtlasHtml(loc){
   return BF_ATLAS.filter(([t])=>BF_T[t].loc === loc).map(([t, seed, f])=>{ const c = bfAtlasCase(t, seed, f), T = BF_T[t];
     return bfFig(c, !!T.atlasZoom, `<b>${esc(T.name)}</b><br>${esc(T.merk)}<br><b>Vorgehen:</b> ${esc(bfVorgAny(c))}<br><span class="bfdoc"><b>Doku:</b> ${esc(bfDocAny(c))}</span>`); }).join("");
@@ -1767,14 +1812,16 @@ function bfScaleHtml(t, seed, f){
 }
 function bfHome(){
   currentView = "befunde"; setTab("lernen");
-  const pig = (t, seed, w)=>bfAtlasCase(t, seed, { eye: "R", w });
+  const pig = (t, seed, w)=>bfCase(seed, { t, eye: "R", w });
   const blood = [["iri", pig("naevus_iris", 21, []), pig("melanom_iris", 22, ["gef", "gr", "hoehe", "pup", "ect"])], ["bin", pig("naevus_bh", 31, []), pig("melanom_bh", 32, ["feed", "hoehe", "farbe"])]];
   const lv = [[1, "Erkennen und dokumentieren", "Erst den Befund aus vier wählen, dann Lage, Größe, Grad, Merkmale und Vorgehen", "mittel"], [2, "Freitext wie in der Praxis", "Nur ein Textfeld: benennen, beschreiben, Vorgehen. Die App wertet automatisch aus", "schwer"]];
   const n = BF_ATLAS_G.map(([l])=>BF_ATLAS.filter(([t])=>BF_T[t].loc === l).length);
   app.innerHTML = `<div class="top"><button class="link" id="back">‹ Zurück</button></div>
     <div class="qtitle">Vorderer Augenabschnitt · Befunde</div><h1>Befunde erkennen und dokumentieren</h1>
-    <p class="lead">${BF_KEYS.length} typische Befunde an Lidern, Bindehaut, Hornhaut und Iris, vom Nävus über Pinguecula und Pterygium bis zu Hornhautstippung und Gerstenkorn. Rötung, Stippung und Lidrandentzündung bewertest du mit Graden von 0 bis 4. Die Bilder sind gezeichnet. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
+    <p class="lead">${BF_KEYS.length} typische Befunde an Lidern, Bindehaut, Hornhaut und Iris, vom Nävus über Pinguecula und Pterygium bis zu Hornhautstippung und Gerstenkorn. Rötung, Stippung und Lidrandentzündung bewertest du mit Graden von 0 bis 4. Du beschreibst und dokumentierst, die Diagnose stellt der Augenarzt.</p>
+    <p class="small">Bilder: ${BF_PH.length} Fotos gesunder Augen aus Wikimedia Commons, in die die Befunde nachträglich eingefügt wurden (keine Patientenfotos), dazu gezeichnete Fälle. Größe und Lage stimmen mit dem Maßstab im Bild.</p>
     <h2>Training</h2>
+    <div class="chipsel bfmode" role="group" aria-label="Bilder im Training">${BF_MODES.map(([k, t])=>`<button data-m="${k}" aria-pressed="${bfMode === k}">${esc(t)}</button>`).join("")}</div>
     ${lv.map(([k, a, b, c])=>`<button class="item tentry bflv" data-lv="${k}"><span class="t"><span class="name">Stufe ${k}: ${esc(a)}</span><span class="meta">${esc(b)}</span></span><span class="badge b-open">${esc(c)}</span></button>`).join("")}
     <div class="tipbox"><b>Doku-Schema</b><ol style="margin:6px 0 0;padding-left:20px">
       <li>Auge: R oder L</li><li>Befund benennen (vorsichtig: „Verdacht auf …“)</li><li>Ort und Lage: Lid, Bindehaut, Hornhaut oder Iris, Uhrzeit, bei der Bindehaut auch Abstand zum Limbus</li>
@@ -1792,19 +1839,25 @@ function bfHome(){
       <ul class="small"><li>Iris: Lage unten (ca. 4 bis 9 Uhr) erhöht das Risiko; Blut in der Vorderkammer ist ein Warnzeichen.</li><li>Bindehaut: ungewöhnliche Lage (Fornix, Lidinnenseite, Karunkel), Wachstum und neue flächige Pigmentierung im Erwachsenenalter sind Warnzeichen.</li></ul>
       <div class="tipbox"><b>Gefäße gut sehen und dokumentieren</b><ul style="margin:6px 0 0;padding-left:20px">
         <li>Grünfilter (rotfrei): Gefäße erscheinen dunkel und kontrastreich</li><li>Mittlere bis hohe Vergrößerung, diffus und fokal beleuchten</li>
-        <li>Notieren: Anzahl, Verlauf (woher, wohin), Kaliber im Vergleich zu den Nachbargefäßen, endet im Herd ja oder nein</li><li>Foto mit und ohne Grünfilter</li></ul></div></section>`;
+        <li>Notieren: Anzahl, Verlauf (woher, wohin), Kaliber im Vergleich zu den Nachbargefäßen, endet im Herd ja oder nein</li><li>Foto mit und ohne Grünfilter</li></ul></div></section>
+    <section class="bfsec"><details class="bfdet"><summary>Bildnachweis</summary><p class="small">Grundfotos aus Wikimedia Commons. Die Befunde wurden für diese Übung nachträglich eingefügt; die bearbeiteten Bilder stehen unter derselben Lizenz wie das jeweilige Grundfoto.</p>
+      <ul class="small">${Object.values(BF_PH_SRC).map(S=>{ const [ln, lu] = bfLic(S.l); return `<li><a href="${esc(S.u)}" target="_blank" rel="noopener">${esc(S.f)}</a> von ${esc(S.a)}, ${lu ? `<a href="${lu}" target="_blank" rel="noopener">${esc(ln)}</a>` : esc(ln)}</li>`; }).join("")}</ul></details></section>`;
   $("#back").onclick = ()=>(bfBack || (()=>fachView("Biomedizin")))();
-  app.querySelectorAll(".bfdet").forEach(d=>d.addEventListener("toggle", ()=>{ const box = d.querySelector(".bfpair"); if(!d.open || box.childElementCount) return;
+  app.querySelectorAll(".bfdet").forEach(d=>d.addEventListener("toggle", ()=>{ const box = d.querySelector(".bfpair"); if(!box || !d.open || box.childElementCount) return;
     if(d.dataset.atlas) box.innerHTML = bfAtlasHtml(d.dataset.atlas); else { const s = BF_SCALE.find(x=>x[0] === d.dataset.scale); box.innerHTML = bfScaleHtml(...s); } }));
   app.querySelectorAll(".bflv").forEach(b=>b.onclick = ()=>{ bfLevel = +b.dataset.lv; bfStat = { n: 0, ok: 0 }; bfLast = null; bfTrain(); });
+  app.querySelectorAll(".bfmode button").forEach(b=>b.onclick = ()=>{ bfMode = b.dataset.m; try{ localStorage.setItem("ml-bfmode", bfMode); }catch(e){}
+    app.querySelectorAll(".bfmode button").forEach(x=>x.setAttribute("aria-pressed", String(x === b))); });
   window.scrollTo(0,0);
 }
 let bfLast = null;
 /* neuer Fall, möglichst nicht derselbe Befund wie zuletzt */
 function bfNew(seed){
   if(seed) return bfCase(seed);
-  for(let k = 0; k < 6; k++){ const c = bfCase(Math.floor(Math.random() * 1e9)); if(c.t !== bfLast) return c; }
-  return bfCase(Math.floor(Math.random() * 1e9));
+  let c;
+  for(let k = 0; k < 6; k++){ c = bfCase(Math.floor(Math.random() * 1e9)); if(c.t !== bfLast) break; }
+  const ph = bfMode !== "zeich" && (bfMode === "foto" || Math.random() < .7) ? bfPhotoPick(c.t) : null;
+  return ph ? bfPhotoCase(ph, c.seed) : c;
 }
 const bfCountTxt = ()=>bfStat.n ? `${bfStat.ok} von ${bfStat.n} Befunden ${bfLevel === 1 ? "fehlerfrei" : "richtig"}` : "Training";
 function bfHead(c){
@@ -1837,7 +1890,7 @@ function bfMark(c, f){
 function bfTrain(seed){
   currentView = "bftrain"; setTab("lernen");
   const c = bfCur = bfNew(seed); bfLast = c.t; c.pick = {}; c.okAll = null;
-  const img = `<div class="bfbig">${bfDraw(c)}</div><details class="bfzoom"><summary>Lupe: Ausschnitt vergrößern</summary>${bfDraw(c, true)}</details>`;
+  const img = `<div class="bfbig">${bfDraw(c)}${bfCredit(c)}</div><details class="bfzoom"><summary>Lupe: Ausschnitt vergrößern</summary>${bfDraw(c, true)}</details>`;
   if(bfLevel === 2){
     app.innerHTML = `${bfHead(c)}<p class="q">Was siehst du? Benenne den Befund, beschreibe ihn und sag, was du tust.</p>${bfAnam(c)}${img}
       <textarea id="bftxt" class="otxt" placeholder="z. B. Befund, Lage, Größe in mm oder Grad, Merkmale, Vorgehen" aria-label="Deine Befundbeschreibung"></textarea>

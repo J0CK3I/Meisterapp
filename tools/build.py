@@ -39,7 +39,7 @@ def addblock(path):
 def build():
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     S = T + '/src'
-    main = open(S + '/core.js', encoding='utf8').read() + '\n' + open(S + '/app.js', encoding='utf8').read()
+    main = '\n'.join(open(S + '/' + f, encoding='utf8').read() for f in ('core.js', 'bfphotos.js', 'app.js'))
     open(R + '/main.js', 'w', encoding='utf8').write(main)
     head = open(S + '/head.html', encoding='utf8').read().replace('<title>ES1 Selbsttests – Augenoptikermeister</title>', '<title>Meister-Lernapp</title>')
     idx = head + open(S + '/shell.html', encoding='utf8').read()

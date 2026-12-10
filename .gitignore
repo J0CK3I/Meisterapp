@@ -2,3 +2,4 @@ work/
 tools/.secret
 node_modules/
 package*.json
+__pycache__/
