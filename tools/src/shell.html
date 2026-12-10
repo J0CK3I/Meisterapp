@@ -204,6 +204,11 @@ body.locked .help{display:none}
 .bfc button.bad{background:var(--bad-bg,#fde8e6);border-color:var(--bad);color:var(--ink)}
 .bfg.done.ok .bft::after{content:" ✓";color:var(--good)}
 .bfg.done.no .bft::after{content:" ✗";color:var(--bad)}
+.bfc.names{display:grid;grid-template-columns:1fr 1fr}
+@media (max-width:560px){.bfc.names{grid-template-columns:1fr}}
+.bfanam{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:8px 12px;margin:6px 0 10px;font-size:.92rem;line-height:1.4}
+.bfdoc{display:block;margin-top:3px}
+.bflv{margin-bottom:8px}
 </style>
 </head>
 <body>

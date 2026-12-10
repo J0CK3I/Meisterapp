@@ -82,7 +82,10 @@ test: testId (optional, zeigt „Test starten“)
 - Richtige Option immer an Position 0 (`a:0`), die App mischt. Frage-IDs global eindeutig (eigenes Präfix pro Test).
 - 15–40 Fragen pro Test, plausible Ablenker, kurze Erklärung, Zahlen mit Komma im Text.
 - Klausurtests heißen „Klausurtraining <Klausur>: <Fach>“.
-- Befunde-Training (Nävus/Melanom-Verdacht an Iris und Bindehaut, Doku-Schema, Blutversorgung als Hauptmerkmal): gezeichnete Bilder in `tools/src/app.js`, Abschnitt „Befunde erkennen und dokumentieren“ (`bfMake`, `bfDraw`, `bfFields`). Einstieg auf den Fachseiten Biomedizin und Kontaktlinsenlehre; ein Lernbegleiter mit `tool: befunde` zeigt ebenfalls den Button. Bisher nur vorderer Augenabschnitt, keine Netzhautbilder.
+- Befunde-Training (13 Befunde: Nävus/Melanom-Verdacht an Iris und Bindehaut, Iris-Sommersprossen, Bindehautzyste, Pinguecula, Pterygium, Hyposphagma, Arcus senilis, Hornhaut-Neovaskularisation, Hornhautnarbe, Hornhautinfiltrat): gezeichnete Bilder in `tools/src/app.js`, Abschnitt „Befunde erkennen und dokumentieren“. Einstieg auf den Fachseiten Biomedizin und Kontaktlinsenlehre; ein Lernbegleiter mit `tool: befunde` zeigt ebenfalls den Button. Bisher nur vorderer Augenabschnitt, keine Netzhautbilder.
+  - Drei Stufen: 1 = Befund aus 4 Namen wählen, 2 = Befund + Doku-Felder + Vorgehen wählen, 3 = Freitext, danach Lösungspunkte abhaken (Name muss stimmen, ab ¾ der Punkte richtig).
+  - Neue Befundart: Eintrag in `BF_T` (name, loc, syn = Synonyme für den Freitext, sim = 3 ähnliche Befunde, merk, f = Doku-Felder aus `BF_FD`, vorgT, make, draw, doc, kp = Lösungspunkte mit Regex) plus Zeichenfunktion und ein Beispiel in `BF_ATLAS`. Befunde nur in der Lidspalte zeichnen (ca. 2–4 und 8–10 Uhr), oben und unten verdecken die Lider.
+  - Fälle entstehen mit `bfCase(seed, {t, eye})`; Nävus/Melanom nutzen weiter `bfMake`. Vorschau als SVG: `bfDraw(c)` bzw. `bfDraw(c, true)` für die Lupe.
 - Fächer: Allgemeine Optik, Augenglasbestimmung, Biomedizin, Brillenanpassung, Brillenlehre, BWL, Fachliche Vorschriften, Kontaktlinsenlehre, Mathematik, Medizinische Terminologie, Physiologische Optik, Werkstoffkunde.
 
 ## Regeln
