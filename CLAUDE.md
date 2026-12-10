@@ -11,9 +11,7 @@ Alles auf Deutsch. Ole mag Tabellen, nummerierte Schritte, kurze klare Sätze.
 | `data.json` | **verschlüsselte** Inhalte: Fragenkatalog + Lernbegleiter (AES-GCM, PBKDF2) |
 | `tools/build.py` | entschlüsseln, Blöcke anhängen, bauen + verschlüsseln |
 | `tools/check.js` | Prüfung mit jsdom (`npm i jsdom` vorher) |
-| `tools/src/` | Quellcode der App (core.js = Tests und Kursphasen, app.js = Rahmen/Lernen/Karteikarten, bfphotos.js = Fotofälle, wird erzeugt) |
-| `img/bf/` | Fotos fürs Befunde-Training (öffentlich, Name mit Prüfsumme) |
-| `tools/photos/` | Foto-Pipeline: Befunde in freie Augenfotos einfügen (`bfphoto.py`, `gen.py`, `export.py`, Anmerkungen `geo.json`/`geo2.json`, Bildquellen `quellen.json`) |
+| `tools/src/` | Quellcode der App (core.js = Tests und Kursphasen, app.js = Rahmen/Lernen/Karteikarten) |
 | `tools/processed.json` | bereits verarbeitete Dateien (nur IDs, Datum, Ergebnis) |
 | `work/` | Klartext-Arbeitskopie, **nie committen** (steht in .gitignore) |
 
@@ -84,17 +82,7 @@ test: testId (optional, zeigt „Test starten“)
 - Richtige Option immer an Position 0 (`a:0`), die App mischt. Frage-IDs global eindeutig (eigenes Präfix pro Test).
 - 15–40 Fragen pro Test, plausible Ablenker, kurze Erklärung, Zahlen mit Komma im Text.
 - Klausurtests heißen „Klausurtraining <Klausur>: <Fach>“.
-- Befunde-Training (20 Befunde an Lidern, Bindehaut, Hornhaut, Iris: Nävus/Melanom-Verdacht an Iris und Bindehaut, Iris-Sommersprossen, Bindehautzyste, Pinguecula, Pterygium, Hyposphagma, Bindehautrötung, limbale Rötung, Arcus senilis, Hornhaut-Neovaskularisation, Hornhautnarbe, Hornhautinfiltrat, Hornhautstippung (Fluoreszein), Blepharitis, Hordeolum, Chalazion, Xanthelasma): Fotos und gezeichnete Bilder in `tools/src/app.js`, Abschnitt „Befunde erkennen und dokumentieren“. Einstieg auf den Fachseiten Biomedizin und Kontaktlinsenlehre; ein Lernbegleiter mit `tool: befunde` zeigt ebenfalls den Button. Bisher nur vorderer Augenabschnitt, keine Netzhautbilder.
-  - Zwei Stufen: 1 = erst Befund aus 4 Namen wählen, dann die Doku-Felder des richtigen Befunds und Vorgehen (`bfStep2`, `bfCheck`); 2 = Freitext, automatisch ausgewertet (`bfKp`, Punkte mit Regex oder Prüffunktion `(norm, raw)`), richtig = Name stimmt und ab ¾ der Punkte, einzelne Punkte per Klick korrigierbar.
-  - Grading 0–4 (Rötung, limbale Rötung, Stippung, Blepharitis): Feld `grad`, Vorgehen ab Grad 3 = ärztlich abklären. Grading-Skalen und Bildatlas auf der Startseite werden erst beim Aufklappen gezeichnet (`BF_ATLAS`, `BF_SCALE`).
-  - Grundbild `bfEye`: Lidspalte je Ansicht (`BF_EYE`, Ansicht `lid` mit Braue für Lidbefunde), Bindehautgefäße `bfConj` (steuerbar über `c.red`, `c.limbRed`), Karunkel nasal, Iris mit Krause und Krypten, Lidrand (`lidm` für Blepharitis), Hauttöne `BF_SKIN`, Fluoreszein-Ansicht mit `blue: true`.
-  - Neue Befundart: Eintrag in `BF_T` bzw. `BF_T2` (name, loc, syn = Synonyme für den Freitext, sim = 3 ähnliche Befunde, merk, f = Doku-Felder aus `BF_FD`, vorgT, make, draw, doc, kp) plus Zeichenfunktion und ein Beispiel in `BF_ATLAS`. Befunde auf Bindehaut/Hornhaut nur in der Lidspalte zeichnen (ca. 2–4 und 8–10 Uhr).
-  - Fälle entstehen mit `bfCase(seed, {t, eye, grad})`; Nävus/Melanom nutzen weiter `bfMake`. Vorschau als SVG: `bfDraw(c)` bzw. `bfDraw(c, true)` für die Lupe.
-  - **Fotofälle**: über 100 Fotos (3–8 je Befund, Grad 1–4 bei Rötung, limbaler Rötung, Blepharitis, Stippung). `bfPhotoCase(ph, seed)` = normaler Fall (Anamnese, Auswahl) mit Lösungswerten aus dem Foto (`BF_PH[i].p`); `bfDraw` zeigt dann das Foto mit 2-mm-Maßstab, Lupe = Ausschnitt `z`. Training: Schalter „Fotos und Zeichnungen“ (70 % Fotos) / „Nur Fotos“ / „Nur Zeichnungen“ (`bfMode`, localStorage `ml-bfmode`). Atlas und Grading-Skalen nehmen Fotos, der Abschnitt Nävus/Melanom bleibt gezeichnet.
-  - Foto-Pipeline (`tools/photos/`): Grundfotos gesunder Augen aus Wikimedia Commons (nur CC0, CC BY-SA, Lizenz Freie Kunst; Liste in `quellen.json`) liegen in `$BF_PHOTOS/base/` (Standard `/home/claude/work/photos_dl/`, nicht im Repo; bei Bedarf über die Commons-Links neu laden, 1280 px). `python3 -I tools/photos/gen.py "typ1,typ2"` erzeugt Varianten nach `$BF_PHOTOS/gen/` (leer = alle), `python3 -I tools/photos/export.py` kopiert sie nach `img/bf/` und schreibt `tools/src/bfphotos.js`. Danach bauen und prüfen. `check.js` prüft je Foto Datei, Bildnachweis, Feldwerte und Musterantwort.
-  - Lizenz: Unter jedem Foto steht der Bildnachweis (Autor, Lizenz, Link, „Befund nachträglich eingefügt“), dazu „Bildnachweis“ auf der Befunde-Startseite. Bearbeitete Bilder aus CC-BY-SA- und FAL-Fotos stehen unter derselben Lizenz. Nie Fotos ohne freie Lizenz und nie Kunden- oder Patientenfotos verwenden (das Repo ist öffentlich).
-  - Gefäße entstehen als gerichteter Zufallsweg (`vwalk`, `conj_net`, `micro_net`) und werden wie Blut eingefärbt (`absorb`: Grün und Blau werden geschluckt, dünne Gefäße rosa, dicke dunkelrot). Trübungen (Narbe, Infiltrat) mit `haze`: Iris dahinter verschwimmt, matt grauweiß, kein Glanz. Zysten nur frei in der Lidspalte (`ell_ok`, keine Wimpern im Bereich).
-  - Größenklassen: Werte nahe einer Klassengrenze (z. B. 2,9 mm bei „unter 3 mm“) vermeidet `clear()` in `bfphoto.py`.
+- Ein Befunde-Training (Bilder erkennen und dokumentieren) gab es bis Dezember 2026; Ole hat es herausgenommen. Nicht wieder einbauen, außer er wünscht es ausdrücklich (Stand im Git-Verlauf, Commit f7448d8).
 - Fächer: Allgemeine Optik, Augenglasbestimmung, Biomedizin, Brillenanpassung, Brillenlehre, BWL, Fachliche Vorschriften, Kontaktlinsenlehre, Mathematik, Medizinische Terminologie, Physiologische Optik, Werkstoffkunde.
 
 ## Regeln
