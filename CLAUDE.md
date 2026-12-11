@@ -12,7 +12,7 @@ Alles auf Deutsch. Ole mag Tabellen, nummerierte Schritte, kurze klare Sätze.
 | `tools/build.py` | entschlüsseln, Blöcke anhängen, bauen + verschlüsseln |
 | `tools/check.js` | Prüfung mit jsdom (`npm i jsdom` vorher) |
 | `tools/src/` | Quellcode der App (core.js = Tests und Kursphasen, app.js = Rahmen/Lernen/Karteikarten) |
-| `tools/processed.json` | bereits verarbeitete Dateien (nur IDs, Datum, Ergebnis) |
+| `tools/processed.json` | bereits verarbeitete Dateien (nur ID, Datum, Dateigröße `size` in Bytes, Ergebnis; doppelte Uploads stehen mit „doppelt: …“ drin) |
 | `work/` | Klartext-Arbeitskopie, **nie committen** (steht in .gitignore) |
 
 ## Passwort
