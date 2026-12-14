@@ -138,6 +138,54 @@
    "datum": "2026-12-11",
    "size": 484661,
    "ergebnis": "bereits vorhanden: nur Abbildungen zu EP/AP, abgedeckt durch ES1-Tests bl-ep und bl-ap"
+  },
+  {
+   "id": "1P0KkydlYJ4AgWtQVN2Bu5PN_yFlUhjlY",
+   "datum": "2026-12-14",
+   "size": 873241,
+   "ergebnis": "Werkstoffkunde P1: Lernbegleiter und Test wk-metalle"
+  },
+  {
+   "id": "1DeQC8tWM52azPPSddNXG_Lt4dlZv6-3O",
+   "datum": "2026-12-14",
+   "size": 947900,
+   "ergebnis": "Kontaktlinsenlehre P1: Lernbegleiter und Test kl-hygiene"
+  },
+  {
+   "id": "17PKgVIg80F2GLLD0udv2EAKmvhoAz4lh",
+   "datum": "2026-12-14",
+   "size": 12101222,
+   "ergebnis": "Augenglasbestimmung P1: Lernbegleiter und Test agb-zylskia (Zylinderskiaskopie)"
+  },
+  {
+   "id": "1LtYPoTi4wwsP7qvwceugjMLhAZ-nGJf4",
+   "datum": "2026-12-14",
+   "size": 2901141,
+   "ergebnis": "teilweise neu: Visuskriterium 60 % und logarithmische Visusstufen (Lernbegleiter und Test agb-visus-bsg); Rest in agb-sehschaerfe1, agb-sehzeichen"
+  },
+  {
+   "id": "1zTfH7uSK4by3CKPhmFYx2N2xzJpWEly9",
+   "datum": "2026-12-14",
+   "size": 8240729,
+   "ergebnis": "teilweise neu: Visus und sphärisches RD, Fragetechnik, Glaswechsel (Lernbegleiter und Test agb-visus-bsg); Rest in pk1-agb2"
+  },
+  {
+   "id": "1sVTLJIuSxHJu1exSsB4mO_TjJxLohbVU",
+   "datum": "2026-12-14",
+   "size": 2422464,
+   "ergebnis": "teilweise neu: rutschende Brille, Visusabfall, Eigen- und Systemvergrößerung (Lernbegleiter und Test bl-statisch); Rest in p1-bl-brille-auge"
+  },
+  {
+   "id": "11FeIwOod6sD7awqPiPhnMalRTZvg2QF_",
+   "datum": "2026-12-14",
+   "size": 5576588,
+   "ergebnis": "teilweise neu: Sehbahn, CGL, V1, Phototransduktion, Synapsen (Lernbegleiter und Test po-sehbahn); Rest in neurophys und po-Tests"
+  },
+  {
+   "id": "1gQOhiARJHU9FscIMEbR_UQDQn0u70RRH",
+   "datum": "2026-12-14",
+   "size": 1168919,
+   "ergebnis": "teilweise neu: Achsen, Drehpunkte, Purkinje-Bilder (Lernbegleiter gk-bl-achsen, 6 Fragen im Test modellaugen); Rest in modellaugen, bl-ep, bl-ap"
   }
  ]
 }
